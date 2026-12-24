@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "Member": {
+      "title": "Member",
+      "description": "Class member profile used for core committee, sub committee, and students.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "adNo": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "maxLength": 120 },
+        "tier": { "type": "string", "enum": ["core", "sub", "student"] },
+        "about": { "type": "string", "maxLength": 600 },
+        "address": { "type": "string", "maxLength": 240 },
+        "expertise": { "type": "string", "maxLength": 240 },
+        "avatarUrl": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "adNo", "tier"]
+    },
+    "Club": {
+      "title": "Club",
+      "description": "One of the class wings/clubs with leadership and points.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "shortName": { "type": "string", "maxLength": 40 },
+        "tagline": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 800 },
+        "chairmanName": { "type": "string", "maxLength": 120 },
+        "chairmanAdNo": { "type": "string", "maxLength": 40 },
+        "convenerName": { "type": "string", "maxLength": 120 },
+        "convenerAdNo": { "type": "string", "maxLength": 40 },
+        "points": { "type": "number" },
+        "accentColor": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["id", "name", "chairmanName", "convenerName", "points"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Program announcement published under a club or class-wide.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "clubId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 40 },
+        "venue": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "title", "clubId", "date"]
+    },
+    "Result": {
+      "title": "Result",
+      "description": "Competition result with 1st, 2nd, and 3rd place winners.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programName": { "type": "string", "maxLength": 180 },
+        "clubId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 40 },
+        "firstPlaceName": { "type": "string", "maxLength": 120 },
+        "firstPlaceAdNo": { "type": "string", "maxLength": 40 },
+        "secondPlaceName": { "type": "string", "maxLength": 120 },
+        "secondPlaceAdNo": { "type": "string", "maxLength": 40 },
+        "thirdPlaceName": { "type": "string", "maxLength": 120 },
+        "thirdPlaceAdNo": { "type": "string", "maxLength": 40 },
+        "pointsFirst": { "type": "number" },
+        "pointsSecond": { "type": "number" },
+        "pointsThird": { "type": "number" }
+      },
+      "required": ["id", "programName", "clubId", "date", "firstPlaceName", "secondPlaceName", "thirdPlaceName"]
+    },
+    "LibraryItem": {
+      "title": "LibraryItem",
+      "description": "Book, article, essay, or study note in the class library.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "author": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Books", "Articles", "Essays", "Study Notes"] },
+        "summary": { "type": "string", "maxLength": 800 },
+        "downloadUrl": { "type": "string", "maxLength": 1000 },
+        "year": { "type": "string", "maxLength": 20 }
+      },
+      "required": ["id", "title", "author", "category"]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "description": "Award, trophy, or milestone with photograph.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "date": { "type": "string", "maxLength": 40 },
+        "awardType": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["id", "title", "date", "imageUrl"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Photo or video uploaded to the class gallery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "mediaType": { "type": "string", "enum": ["photo", "video"] },
+        "mediaUrl": { "type": "string", "maxLength": 1000 },
+        "date": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "title", "mediaType", "mediaUrl"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and notification preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "adNo": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 180 },
+        "about": { "type": "string", "maxLength": 600 },
+        "notifyAnnouncements": { "type": "boolean" },
+        "notifyResults": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName"]
+    }
+  },
+  "firestore": {
+    "/public_members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Publicly readable committee and student profile catalog managed by admin."
+    },
+    "/public_clubs/{clubId}": {
+      "schema": { "$ref": "#/entities/Club" },
+      "description": "Publicly readable club directory and leaderboard standings."
+    },
+    "/public_announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Publicly readable club program announcements."
+    },
+    "/public_results/{resultId}": {
+      "schema": { "$ref": "#/entities/Result" },
+      "description": "Publicly readable podium competition results."
+    },
+    "/public_library/{itemId}": {
+      "schema": { "$ref": "#/entities/LibraryItem" },
+      "description": "Publicly readable library catalog."
+    },
+    "/public_achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/Achievement" },
+      "description": "Publicly readable class achievements with photos."
+    },
+    "/public_gallery/{galleryId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Publicly readable gallery photos and videos."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile isolated to the account owner or admin."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Trusted admin allowlist document."
+    }
+  }
+}
