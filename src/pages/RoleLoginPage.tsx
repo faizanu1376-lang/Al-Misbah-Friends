@@ -1,7 +1,7 @@
-import { Globe, Lock, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { Building2, Globe, Lock, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { useState } from 'react';
 import { loginRoleAccount } from '../lib/api';
-import type { PortalLoginRole } from '../types';
+import type { Club, PortalLoginRole } from '../types';
 
 export interface RoleSession {
   token: string;
@@ -14,6 +14,7 @@ export interface RoleSession {
 
 interface RoleLoginPageProps {
   role: PortalLoginRole;
+  clubs?: Club[];
   onSuccess: (session: RoleSession) => void;
   onCancel: () => void;
 }
@@ -42,11 +43,17 @@ const ROLE_META: Record<
     subtitle: 'Publish external poems, essays, and articles featured across journals, apps, and websites.',
     icon: Globe,
   },
+  housing: {
+    title: 'Housing Admin Sign In',
+    subtitle: 'Manage the 3 houses, resident chest numbers, housing programs, announcements, results, and gallery.',
+    icon: Building2,
+  },
 };
 
-export function RoleLoginPage({ role, onSuccess, onCancel }: RoleLoginPageProps) {
+export function RoleLoginPage({ role, clubs = [], onSuccess, onCancel }: RoleLoginPageProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [clubId, setClubId] = useState(clubs[0]?.id || '');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -58,7 +65,12 @@ export function RoleLoginPage({ role, onSuccess, onCancel }: RoleLoginPageProps)
     setError('');
     setLoading(true);
     try {
-      const session = await loginRoleAccount(role, username.trim(), password);
+      const session = await loginRoleAccount(
+        role,
+        username.trim(),
+        password,
+        role === 'club' ? clubId : undefined
+      );
       onSuccess(session);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign in failed.');
@@ -88,6 +100,25 @@ export function RoleLoginPage({ role, onSuccess, onCancel }: RoleLoginPageProps)
         )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          {role === 'club' && clubs.length > 0 && (
+            <div>
+              <label className="block text-xs font-medium text-[var(--ink-muted)] mb-1.5">
+                Select Club
+              </label>
+              <select
+                value={clubId}
+                onChange={(e) => setClubId(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-line)] text-[var(--ink-main)] focus:outline-none focus:border-[var(--accent-border)] cursor-pointer"
+              >
+                {clubs.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-medium text-[var(--ink-muted)] mb-1.5">
               Username

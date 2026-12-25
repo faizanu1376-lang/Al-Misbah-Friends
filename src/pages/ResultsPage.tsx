@@ -1,7 +1,8 @@
-import { Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ChevronRight, Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { DetailView } from '../components/DetailView';
 import { PodiumResultCard } from '../components/PodiumResultCard';
-import { getPodiumGroups } from '../lib/scoring';
+import { assignRanksWithTies, getPodiumGroups } from '../lib/scoring';
 import type { Club, CompetitionResult, Member, ResultPeriod } from '../types';
 
 interface ResultsPageProps {
@@ -10,6 +11,8 @@ interface ResultsPageProps {
   students: Member[];
   periods: ResultPeriod[];
   onSelectPerson?: (name: string, adNo?: string) => void;
+  initialResultId?: string | null;
+  onConsumeInitialResult?: () => void;
 }
 
 export function ResultsPage({
@@ -18,17 +21,41 @@ export function ResultsPage({
   students,
   periods,
   onSelectPerson,
+  initialResultId,
+  onConsumeInitialResult,
 }: ResultsPageProps) {
   const [search, setSearch] = useState('');
   const [selectedClub, setSelectedClub] = useState('all');
   const [selectedStudent, setSelectedStudent] = useState('all');
   const [selectedPeriod, setSelectedPeriod] = useState('all');
+  const [selectedResult, setSelectedResult] = useState<CompetitionResult | null>(() =>
+    initialResultId ? results.find((r) => r.id === initialResultId) || null : null
+  );
+
+  useEffect(() => {
+    if (!initialResultId) return;
+    const hit = results.find((r) => r.id === initialResultId) || null;
+    if (hit) {
+      setSelectedResult(hit);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    onConsumeInitialResult?.();
+  }, [initialResultId, results, onConsumeInitialResult]);
 
   const clubMap = useMemo(() => new Map(clubs.map((c) => [c.id, c.name])), [clubs]);
   const studentNames = useMemo(
     () => Array.from(new Set(students.map((s) => s.name.trim().toUpperCase()))).sort(),
     [students]
   );
+  const avatarByName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students) {
+      if (s.avatarUrl && s.avatarUrl.trim()) {
+        map.set(s.name.trim().toUpperCase(), s.avatarUrl.trim());
+      }
+    }
+    return map;
+  }, [students]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -55,6 +82,7 @@ export function ResultsPage({
     if (!target) return [];
     const rows: Array<{
       id: string;
+      result: CompetitionResult;
       programName: string;
       clubName: string;
       date: string;
@@ -70,6 +98,7 @@ export function ResultsPage({
       if (hit) {
         rows.push({
           id: `${res.id}-${hit.id}`,
+          result: res,
           programName: res.programName,
           clubName: clubMap.get(res.clubId) || 'AL-MISBAH',
           date: res.date,
@@ -82,6 +111,101 @@ export function ResultsPage({
     }
     return rows.sort((a, b) => b.date.localeCompare(a.date));
   }, [selectedStudent, results, clubMap]);
+
+  if (selectedResult) {
+    const clubName = clubMap.get(selectedResult.clubId) || 'AL-MISBAH FRIENDS';
+    const rankedEntries = assignRanksWithTies(selectedResult.entries || []);
+    const others = [...results]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .filter((r) => r.id !== selectedResult.id);
+
+    return (
+      <DetailView
+        backLabel="Back to Results"
+        onBack={() => setSelectedResult(null)}
+        badge="Competition Result"
+        title={selectedResult.programName}
+        subtitle={`${clubName} · ${selectedResult.date}`}
+        hideHeroImage
+        meta={[
+          { label: 'Club', value: clubName },
+          { label: 'Date', value: selectedResult.date },
+          ...(selectedResult.conductedBy
+            ? [{ label: 'Conducted By', value: selectedResult.conductedBy }]
+            : []),
+          { label: 'Entries', value: String(rankedEntries.length) },
+        ]}
+        moreHeading="Other Competition Results"
+        moreItems={others.map((r) => ({
+          id: r.id,
+          title: r.programName,
+          subtitle: `1st: ${r.firstPlaceName || '—'} · 2nd: ${r.secondPlaceName || '—'} · 3rd: ${r.thirdPlaceName || '—'}`,
+          badge: clubMap.get(r.clubId) || 'Club',
+          imageUrl: r.posterUrl,
+          meta: r.date,
+          onSelect: () => setSelectedResult(r),
+        }))}
+        emptyMoreText="No other competition results published yet."
+      >
+        <div className="space-y-6">
+          <div className="max-w-2xl">
+            <PodiumResultCard
+              result={selectedResult}
+              clubName={clubName}
+              avatarByName={avatarByName}
+              onSelectWinner={onSelectPerson}
+            />
+          </div>
+
+          {rankedEntries.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="font-display text-xl font-semibold text-[var(--ink-main)]">
+                Complete Standings
+              </h3>
+              <div className="overflow-x-auto rounded-2xl border border-[var(--border-line)]">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[var(--bg-canvas)] text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Rank</th>
+                      <th className="px-4 py-3 font-semibold">Student</th>
+                      <th className="px-4 py-3 font-semibold">Marks</th>
+                      <th className="px-4 py-3 font-semibold">Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-line)]">
+                    {rankedEntries.map((entry) => (
+                      <tr key={entry.id} className="hover:bg-[var(--bg-subtle)]/50">
+                        <td className="px-4 py-3 font-mono font-semibold text-[var(--accent-bright)]">
+                          {entry.rank ? `#${entry.rank}` : '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={() => onSelectPerson?.(entry.studentName)}
+                            className="font-semibold text-[var(--ink-main)] hover:text-[var(--accent-bright)] hover:underline cursor-pointer"
+                          >
+                            {entry.studentName}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3 font-mono tabular-nums text-[var(--ink-muted)]">
+                          {typeof entry.marks === 'number'
+                            ? `${entry.marks}${entry.totalMarks ? ` / ${entry.totalMarks}` : ''}`
+                            : '—'}
+                        </td>
+                        <td className="px-4 py-3 font-mono font-semibold text-[#B47B1D] dark:text-[#E0A947]">
+                          {entry.grade || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      </DetailView>
+    );
+  }
 
   return (
     <div className="space-y-8 pb-12">
@@ -192,9 +316,14 @@ export function ResultsPage({
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {studentLedger.map((row) => (
-                    <div
+                    <button
+                      type="button"
                       key={row.id}
-                      className="p-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-line)] text-xs"
+                      onClick={() => {
+                        setSelectedResult(row.result);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="text-left p-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-line)] hover:border-[var(--accent-border)] transition-colors text-xs cursor-pointer"
                     >
                       <div className="font-semibold text-[var(--ink-main)] truncate">{row.programName}</div>
                       <div className="text-[var(--ink-muted)] mt-0.5">
@@ -205,7 +334,7 @@ export function ResultsPage({
                         {typeof row.marks === 'number' ? ` · ${row.marks}${row.totalMarks ? `/${row.totalMarks}` : ''}` : ''}
                         {row.grade ? ` · Grade ${row.grade}` : ''}
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -214,20 +343,36 @@ export function ResultsPage({
         </div>
       </div>
 
-      {/* Results List (scrollable container so it stays sleek and compact) */}
+      {/* Results List */}
       {filtered.length === 0 ? (
         <div className="bg-[var(--bg-surface)] border border-[var(--border-line)] rounded-2xl p-12 text-center text-sm text-[var(--ink-muted)]">
           No competition results matched your search.
         </div>
       ) : (
-        <div className="space-y-6 max-h-[1250px] overflow-y-auto pr-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {filtered.map((result) => (
-            <PodiumResultCard
-              key={result.id}
-              result={result}
-              clubName={clubMap.get(result.clubId) || 'AL-MISBAH FRIENDS'}
-              onSelectWinner={onSelectPerson}
-            />
+            <div key={result.id} className="flex flex-col gap-2">
+              <PodiumResultCard
+                result={result}
+                clubName={clubMap.get(result.clubId) || 'AL-MISBAH FRIENDS'}
+                avatarByName={avatarByName}
+                onOpenResult={() => {
+                  setSelectedResult(result);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedResult(result);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-line)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--ink-main)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-bright)] cursor-pointer"
+              >
+                <span>Open Full Result</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           ))}
         </div>
       )}

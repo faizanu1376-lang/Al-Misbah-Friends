@@ -1,5 +1,5 @@
 import { ArrowRight, Calendar, Crown, Megaphone, Trophy } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -21,6 +21,7 @@ interface DashboardPageProps {
   weeklyStyle: WeeklyStyle;
   onNavigate: (page: PageRoute, clubId?: string) => void;
   onSelectPerson?: (name: string, adNo?: string) => void;
+  onOpenResult?: (resultId: string) => void;
 }
 
 export function DashboardPage({
@@ -29,6 +30,7 @@ export function DashboardPage({
   weeklyStyle,
   onNavigate,
   onSelectPerson,
+  onOpenResult,
 }: DashboardPageProps) {
   const defaultPeriod = data.periods.find((p) => p.kind === 'active')?.id || 'all';
   const [periodFilter, setPeriodFilter] = useState<string>(defaultPeriod);
@@ -59,7 +61,16 @@ export function DashboardPage({
 
   const activePeriodObj = data.periods.find((p) => p.id === periodFilter);
   const clubMap = new Map(data.clubs.map((c) => [c.id, c.name]));
-  const latestResult = data.results[0];
+  const avatarByName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of [...data.coreCommittee, ...data.subCommittee, ...data.students]) {
+      if (m.avatarUrl && m.avatarUrl.trim()) {
+        map.set(m.name.trim().toUpperCase(), m.avatarUrl.trim());
+      }
+    }
+    return map;
+  }, [data.coreCommittee, data.subCommittee, data.students]);
+  const latestResults = data.results.slice(0, 4);
   const latestAnnouncements = data.announcements.slice(0, 4);
   const latestAchievements = data.achievements.slice(0, 3);
 
@@ -281,7 +292,7 @@ export function DashboardPage({
         <div className="lg:col-span-7 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-2xl font-semibold text-[var(--ink-main)]">
-              Latest Podium Result
+              Latest Podium Results
             </h2>
             <button
               onClick={() => onNavigate('results')}
@@ -291,13 +302,18 @@ export function DashboardPage({
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
-          {latestResult && (
-            <PodiumResultCard
-              result={latestResult}
-              clubName={clubMap.get(latestResult.clubId) || 'AL-Misbah Friends'}
-              onSelectWinner={onSelectPerson}
-            />
-          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {latestResults.map((res) => (
+              <PodiumResultCard
+                key={res.id}
+                result={res}
+                clubName={clubMap.get(res.clubId) || 'AL-Misbah Friends'}
+                avatarByName={avatarByName}
+                onOpenResult={onOpenResult ? () => onOpenResult(res.id) : () => onNavigate('results')}
+                compact
+              />
+            ))}
+          </div>
         </div>
 
         <div className="lg:col-span-5 space-y-6">

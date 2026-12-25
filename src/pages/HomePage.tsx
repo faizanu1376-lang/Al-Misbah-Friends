@@ -28,12 +28,12 @@ export function HomePage({ data, weeklyStyle, onNavigate, onSelectPerson }: Home
   ];
 
   return (
-    <div className="space-y-12 pb-12">
-      {/* 1. HERO BOX: Background Photo + AL-MISBAH FRIENDS uppercase backdrop + Centered Logo/Title/Tagline/Desc */}
-      <section className={`relative overflow-hidden ${weeklyStyle.radiusClass} min-h-[490px] sm:min-h-[550px] flex items-center justify-center text-center px-6 py-16 sm:py-24 border border-[var(--border-line)]`}>
+    <div className="space-y-8 sm:space-y-10 lg:space-y-12 pb-6 sm:pb-10">
+      {/* 1. HERO BOX: Full-width responsive backdrop for Mobile, Tablet & Widescreen PC */}
+      <section className={`relative overflow-hidden ${weeklyStyle.radiusClass} min-h-[360px] sm:min-h-[460px] xl:min-h-[540px] flex items-center justify-center text-center px-5 py-12 sm:px-10 sm:py-20 lg:py-24 border border-[var(--border-line)]`}>
         <img
-          src={HERO_BACKDROP_IMG}
-          alt="Al-Misbah Friends lantern-lit campus courtyard"
+          src={data.siteConfig?.heroImageUrl || HERO_BACKDROP_IMG}
+          alt="AL-Misbah Friends lantern-lit campus courtyard"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover scale-[1.01]"
         />
@@ -55,28 +55,47 @@ export function HomePage({ data, weeklyStyle, onNavigate, onSelectPerson }: Home
           aria-hidden="true"
         />
 
-        <div className="relative z-10 max-w-2xl mx-auto flex flex-col items-center">
-          <p className="font-mono text-[11px] sm:text-xs uppercase tracking-[0.28em] text-[#F3D58D] mb-4">
-            {weeklyStyle.flourishSymbol} AL-MISBAH FRIENDS {weeklyStyle.flourishSymbol}
+        {/* Ambient floating luminous orbs for lively movement */}
+        <div
+          className="absolute -top-16 -left-16 w-72 h-72 rounded-full bg-[#F3D58D]/20 blur-3xl animate-float-orb pointer-events-none"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute -bottom-20 -right-12 w-80 h-80 rounded-full bg-emerald-300/15 blur-3xl animate-float-orb-reverse pointer-events-none"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute top-1/4 right-[14%] w-2.5 h-2.5 rounded-full bg-[#FDE68A]/70 animate-float-bob pointer-events-none"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute bottom-1/4 left-[16%] w-2 h-2 rounded-full bg-[#FDE68A]/60 animate-drift-x pointer-events-none"
+          aria-hidden="true"
+        />
+
+        <div className="relative z-10 max-w-3xl mx-auto flex flex-col items-center animate-page-reveal">
+          <p className="font-mono text-[10px] sm:text-xs uppercase tracking-[0.22em] sm:tracking-[0.28em] text-[#F3D58D] mb-3 sm:mb-4">
+            {weeklyStyle.flourishSymbol} WELCOME TO {data.siteConfig?.homeTitle || 'AL-MISBAH FRIENDS'} {weeklyStyle.flourishSymbol}
           </p>
 
-          <div className="mb-5 p-3 rounded-2xl bg-black/30 backdrop-blur-sm border border-[#E0A947]/40">
-            <BrandLogo size={68} inverted />
+          <div className="mb-4 sm:mb-5 p-2.5 sm:p-3 rounded-2xl bg-black/30 backdrop-blur-sm border border-[#E0A947]/40 animate-float-bob shadow-lg">
+            <BrandLogo size={68} inverted src={data.siteConfig?.logoUrl} />
           </div>
 
           <h1
-            className="font-display font-semibold text-[#FBF7EF] tracking-tight leading-[1.08] text-balance mb-3 uppercase"
-            style={{ fontSize: 'clamp(2.2rem, 5.2vw, 3.9rem)' }}
+            className="font-display font-semibold text-[#FBF7EF] tracking-tight leading-[1.06] text-balance mb-3 uppercase"
+            style={{ fontSize: 'clamp(2rem, 5.2vw, 4.5rem)' }}
           >
-            AL-MISBAH FRIENDS
+            {data.siteConfig?.homeTitle || 'AL-MISBAH FRIENDS'}
           </h1>
 
-          <p className="text-sm sm:text-base font-medium tracking-wide text-[#EBD29A] mb-4">
-            Illumination in Knowledge, Grace in Brotherhood
+          <p className="text-sm sm:text-base lg:text-lg font-medium tracking-wide text-[#EBD29A] mb-3 sm:mb-4">
+            {data.siteConfig?.homeTagline || 'Illumination in Knowledge, Grace in Brotherhood'}
           </p>
 
-          <p className="text-sm sm:text-base leading-relaxed text-[#E3EBE6]/90 max-w-xl">
-            A vibrant fellowship of learners, writers, debaters, and quiet builders walking together across nine active wings, honoring every voice and achievement.
+          <p className="text-xs sm:text-sm lg:text-base leading-relaxed text-[#E3EBE6]/90 max-w-2xl">
+            {data.siteConfig?.homeDescription ||
+              'A vibrant fellowship of learners, writers, debaters, and quiet builders walking together across nine active wings, honoring every voice and achievement.'}
           </p>
         </div>
       </section>
@@ -242,7 +261,7 @@ export function HomePage({ data, weeklyStyle, onNavigate, onSelectPerson }: Home
 
         <div className={`lg:col-span-5 relative overflow-hidden ${weeklyStyle.radiusClass} border border-[var(--border-line)] min-h-[290px]`}>
           <MediaFrame
-            src={CULTURAL_NIGHT_IMG}
+            src={data.siteConfig?.chronicleImageUrl || CULTURAL_NIGHT_IMG}
             alt="Evening lantern gathering in courtyard"
             className="w-full h-full min-h-[290px]"
             imgClassName="w-full h-full object-cover"

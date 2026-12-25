@@ -2,9 +2,22 @@ interface BrandLogoProps {
   size?: number;
   className?: string;
   inverted?: boolean;
+  src?: string;
 }
 
-export function BrandLogo({ size = 56, className = '', inverted = false }: BrandLogoProps) {
+export function BrandLogo({ size = 56, className = '', inverted = false, src }: BrandLogoProps) {
+  if (src && src.trim()) {
+    return (
+      <img
+        src={src.trim()}
+        alt="AL-Misbah Friends logo"
+        referrerPolicy="no-referrer"
+        style={{ width: size, height: size }}
+        className={`rounded-xl object-cover shrink-0 ${className}`}
+      />
+    );
+  }
+
   const strokeMain = inverted ? '#F4E5C2' : '#0F5132';
   const strokeAccent = inverted ? '#E0A947' : '#B47B1D';
   const flameFill = inverted ? '#E0A947' : '#B47B1D';

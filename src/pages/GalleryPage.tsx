@@ -1,5 +1,6 @@
-import { Play, X } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { DetailView } from '../components/DetailView';
 import { MediaFrame } from '../components/MediaFrame';
 import { isSafeMediaUrl } from '../lib/api';
 import type { GalleryItem } from '../types';
@@ -16,6 +17,55 @@ export function GalleryPage({ items }: GalleryPageProps) {
     if (filter === 'all') return items;
     return items.filter((item) => item.mediaType === filter);
   }, [items, filter]);
+
+  if (selected) {
+    const others = items.filter((i) => i.id !== selected.id);
+    return (
+      <DetailView
+        backLabel="Back to Gallery"
+        onBack={() => setSelected(null)}
+        badge={selected.mediaType === 'video' ? 'Video' : 'Photo'}
+        title={selected.title}
+        subtitle={`AL-Misbah Gallery · ${selected.date}`}
+        description={selected.caption}
+        heroSlot={
+          <div className="bg-black">
+            {selected.mediaType === 'video' && isSafeMediaUrl(selected.mediaUrl) ? (
+              <video
+                src={selected.mediaUrl}
+                controls
+                autoPlay
+                className="w-full max-h-[70vh] bg-black"
+              />
+            ) : (
+              <MediaFrame
+                src={selected.mediaUrl}
+                alt={selected.title}
+                className="w-full max-h-[70vh] bg-black"
+                imgClassName="w-full max-h-[70vh] object-contain mx-auto"
+                fallbackTitle={selected.title}
+              />
+            )}
+          </div>
+        }
+        meta={[
+          { label: 'Type', value: selected.mediaType === 'video' ? 'Video' : 'Photo' },
+          { label: 'Date', value: selected.date },
+        ]}
+        moreHeading="More from Gallery"
+        moreItems={others.map((g) => ({
+          id: g.id,
+          title: g.title,
+          subtitle: g.caption,
+          badge: g.mediaType === 'video' ? 'Video' : 'Photo',
+          imageUrl: g.mediaType === 'photo' ? g.mediaUrl : undefined,
+          meta: g.date,
+          onSelect: () => setSelected(g),
+        }))}
+        emptyMoreText="No other media items in the gallery yet."
+      />
+    );
+  }
 
   return (
     <div className="space-y-8 pb-12">
@@ -51,11 +101,14 @@ export function GalleryPage({ items }: GalleryPageProps) {
           No {filter === 'all' ? 'media items' : `${filter}s`} in the gallery yet. Upload photos or videos from the Admin Panel.
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {filtered.map((item) => (
             <button
               key={item.id}
-              onClick={() => setSelected(item)}
+              onClick={() => {
+                setSelected(item);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               className="group relative overflow-hidden rounded-2xl bg-white dark:bg-[#121A18] border border-[#E5E2DA] dark:border-[#22302C] text-left aspect-[4/3] cursor-pointer"
             >
               {item.mediaType === 'video' && isSafeMediaUrl(item.mediaUrl) ? (
@@ -93,52 +146,7 @@ export function GalleryPage({ items }: GalleryPageProps) {
           ))}
         </div>
       )}
-
-      {/* Fullscreen Lightbox */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl bg-[#0F1715] text-white rounded-2xl overflow-hidden border border-white/15 relative"
-          >
-            <button
-              onClick={() => setSelected(null)}
-              aria-label="Close viewer"
-              className="absolute top-3 right-3 z-10 p-2 rounded-full bg-black/60 text-white hover:bg-black/85 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            {selected.mediaType === 'video' && isSafeMediaUrl(selected.mediaUrl) ? (
-              <video
-                src={selected.mediaUrl}
-                controls
-                autoPlay
-                className="w-full max-h-[70vh] bg-black"
-              />
-            ) : (
-              <MediaFrame
-                src={selected.mediaUrl}
-                alt={selected.title}
-                className="w-full max-h-[70vh] bg-black"
-                imgClassName="w-full max-h-[70vh] object-contain"
-                fallbackTitle={selected.title}
-              />
-            )}
-            <div className="p-6">
-              <div className="text-xs font-mono tabular-nums text-white/60 mb-1">
-                {selected.date} · {selected.mediaType}
-              </div>
-              <h2 className="font-display text-2xl font-semibold">{selected.title}</h2>
-              {selected.caption && (
-                <p className="text-sm text-white/75 mt-1.5">{selected.caption}</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
+

@@ -10,6 +10,8 @@ export interface Member {
   address: string;
   expertise: string;
   avatarUrl?: string;
+  email?: string;
+  phone?: string;
 }
 
 export interface Club {
@@ -36,6 +38,7 @@ export interface Announcement {
   venue: string;
   description: string;
   category: string;
+  imageUrl?: string;
 }
 
 export interface ResultPeriod {
@@ -110,6 +113,7 @@ export interface LibraryItem {
   year: string;
   downloadUrl?: string;
   contentPreview?: string;
+  content?: string;
 }
 
 export interface Achievement {
@@ -130,6 +134,96 @@ export interface GalleryItem {
   date: string;
 }
 
+export interface HousingEntry {
+  id: string;
+  unitName: string;
+  residentName: string;
+  roleOrNote: string;
+  contact?: string;
+  description: string;
+  imageUrl?: string;
+}
+
+export interface HousingTeam {
+  id: string;
+  name: string;
+  tagline?: string;
+  photoUrl?: string;
+  accentColor?: string;
+}
+
+export interface HousingStudent {
+  id: string;
+  name: string;
+  chestNo: string;
+  teamId: string;
+  avatarUrl?: string;
+  bio?: string;
+  skills?: string;
+  room?: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface HousingProgram {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  venue: string;
+  category: string;
+  description: string;
+  imageUrl?: string;
+  isAnnouncement?: boolean;
+  teamId?: string;
+}
+
+export interface HousingResult {
+  id: string;
+  programName: string;
+  date: string; // YYYY-MM-DD
+  category?: 'Sports' | 'Arts';
+  posterUrl?: string;
+  firstPlaceName: string;
+  firstPlaceChestNo?: string;
+  firstPlaceTeamId?: string;
+  secondPlaceName: string;
+  secondPlaceChestNo?: string;
+  secondPlaceTeamId?: string;
+  thirdPlaceName: string;
+  thirdPlaceChestNo?: string;
+  thirdPlaceTeamId?: string;
+  pointsFirst: number;
+  pointsSecond: number;
+  pointsThird: number;
+}
+
+export interface HousingGalleryItem {
+  id: string;
+  title: string;
+  caption: string;
+  imageUrl: string;
+  date: string;
+}
+
+export interface HousingPortalData {
+  teams: HousingTeam[];
+  students: HousingStudent[];
+  programs: HousingProgram[];
+  results: HousingResult[];
+  gallery: HousingGalleryItem[];
+}
+
+export interface SiteConfig {
+  logoUrl?: string;
+  heroImageUrl?: string;
+  chronicleImageUrl?: string;
+  homeTitle?: string;
+  homeTagline?: string;
+  homeDescription?: string;
+  housingLocked?: boolean;
+  housingMessage?: string;
+}
+
 export interface ClassDataState {
   coreCommittee: Member[];
   subCommittee: Member[];
@@ -143,11 +237,14 @@ export interface ClassDataState {
   library: LibraryItem[];
   achievements: Achievement[];
   gallery: GalleryItem[];
+  housing?: HousingEntry[];
+  housingPortal?: HousingPortalData;
+  siteConfig?: SiteConfig;
 }
 
 export interface CredentialSummary {
   id: string;
-  role: 'admin' | 'club' | 'highlights' | 'outreach';
+  role: 'admin' | 'club' | 'highlights' | 'outreach' | 'housing';
   username: string;
   clubId?: string;
   label?: string;
@@ -167,7 +264,7 @@ export interface AppUser {
 
 export type AccentTheme = 'emerald' | 'sapphire' | 'burgundy' | 'indigo' | 'bronze';
 
-export type PortalLoginRole = 'admin' | 'club' | 'highlights' | 'outreach';
+export type PortalLoginRole = 'admin' | 'club' | 'highlights' | 'outreach' | 'housing';
 
 export type PageRoute =
   | 'home'
@@ -177,16 +274,20 @@ export type PageRoute =
   | 'clubs'
   | 'students'
   | 'announcements'
+  | 'programs'
   | 'results'
   | 'highlights'
   | 'outreach'
+  | 'awards'
   | 'library'
   | 'achievements'
   | 'gallery'
+  | 'housing'
   | 'settings'
   | 'auth'
   | 'admin'
   | 'clubBoard'
   | 'highlightsBoard'
   | 'outreachBoard'
+  | 'housingBoard'
   | 'profile';

@@ -1,6 +1,7 @@
-import { Globe, LogOut, Trash2 } from 'lucide-react';
+import { Globe, LogOut, Trash2, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { saveOutreach } from '../lib/api';
+import { MediaFrame } from '../components/MediaFrame';
+import { saveOutreach, uploadGalleryMedia } from '../lib/api';
 import type { ClassDataState, OutreachEntry } from '../types';
 import type { RoleSession } from './RoleLoginPage';
 
@@ -32,6 +33,8 @@ export function OutreachBoardPage({
   const [workType, setWorkType] = useState('Article');
   const [points, setPoints] = useState<number>(10);
   const [linkUrl, setLinkUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -45,6 +48,21 @@ export function OutreachBoardPage({
     setWorkType('Article');
     setPoints(10);
     setLinkUrl('');
+    setImageUrl('');
+  };
+
+  const handleUploadPhoto = async (file: File | null) => {
+    if (!file) return;
+    setUploading(true);
+    setErrorMsg('');
+    try {
+      const up = await uploadGalleryMedia(file, session.token);
+      setImageUrl(up.url);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Photo upload failed.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -62,6 +80,7 @@ export function OutreachBoardPage({
       workType,
       points: Number(points) || 10,
       linkUrl: linkUrl.trim(),
+      imageUrl: imageUrl.trim(),
     };
 
     const next = editingId
@@ -213,15 +232,39 @@ export function OutreachBoardPage({
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-medium text-[var(--ink-muted)] mb-1">Publication Link (Optional)</label>
-          <input
-            type="url"
-            value={linkUrl}
-            onChange={(e) => setLinkUrl(e.target.value)}
-            placeholder="https://..."
-            className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-line)] text-[var(--ink-main)]"
-          />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-medium text-[var(--ink-muted)] mb-1">Publication Link (Optional)</label>
+            <input
+              type="url"
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              placeholder="https://..."
+              className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-line)] text-[var(--ink-main)]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--ink-muted)] mb-1">Photo (URL or Upload)</label>
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="Paste photo URL or upload"
+                className="flex-1 px-3.5 py-2.5 text-sm rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-line)] text-[var(--ink-main)]"
+              />
+              <label className="inline-flex items-center px-3 py-2 text-xs font-medium rounded-xl border border-[var(--border-line)] bg-[var(--bg-canvas)] cursor-pointer shrink-0">
+                <Upload className="w-3.5 h-3.5 mr-1" />
+                {uploading ? '...' : 'Upload'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleUploadPhoto(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
+          </div>
         </div>
 
         <div className="flex justify-end gap-2">
@@ -254,12 +297,22 @@ export function OutreachBoardPage({
               key={o.id}
               className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)]"
             >
-              <div className="min-w-0">
-                <div className="font-display text-base font-semibold text-[var(--ink-main)] truncate">
-                  {o.topic}
-                </div>
-                <div className="text-xs text-[var(--ink-muted)]">
-                  <strong className="text-[var(--ink-main)]">{o.studentName}</strong> · {o.workType} · {o.platform} · {o.date} · <span className="font-mono text-[var(--accent-bright)]">+{o.points} pts</span>
+              <div className="flex items-center gap-3 min-w-0">
+                {o.imageUrl && (
+                  <MediaFrame
+                    src={o.imageUrl}
+                    alt={o.topic}
+                    className="w-16 h-12 rounded-lg shrink-0"
+                    fallbackTitle={o.topic}
+                  />
+                )}
+                <div className="min-w-0">
+                  <div className="font-display text-base font-semibold text-[var(--ink-main)] truncate">
+                    {o.topic}
+                  </div>
+                  <div className="text-xs text-[var(--ink-muted)]">
+                    <strong className="text-[var(--ink-main)]">{o.studentName}</strong> · {o.workType} · {o.platform} · {o.date} · <span className="font-mono text-[var(--accent-bright)]">+{o.points} pts</span>
+                  </div>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -274,6 +327,7 @@ export function OutreachBoardPage({
                     setWorkType(o.workType);
                     setPoints(o.points);
                     setLinkUrl(o.linkUrl || '');
+                    setImageUrl(o.imageUrl || '');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className="px-3 py-1.5 text-xs rounded-lg border border-[var(--border-line)] cursor-pointer"

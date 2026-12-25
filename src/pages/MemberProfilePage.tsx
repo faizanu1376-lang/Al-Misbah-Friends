@@ -1,4 +1,4 @@
-import { ArrowLeft, Award, BookOpen, Compass, Crown, Globe, MapPin, Medal, Sparkles, Trophy } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, Compass, Crown, Globe, Mail, MapPin, Medal, Phone, Sparkles, Trophy } from 'lucide-react';
 import { useMemo } from 'react';
 import { MediaFrame } from '../components/MediaFrame';
 import { MemberAvatar } from '../components/MemberCard';
@@ -12,6 +12,7 @@ interface MemberProfilePageProps {
   onReturn: () => void;
   onNavigateClub: (clubId: string) => void;
   onNavigatePage: (page: PageRoute) => void;
+  onSelectMember?: (member: Member) => void;
 }
 
 function normalizeText(value?: string): string {
@@ -35,6 +36,7 @@ export function MemberProfilePage({
   onReturn,
   onNavigateClub,
   onNavigatePage,
+  onSelectMember,
 }: MemberProfilePageProps) {
   const clubMap = useMemo(() => new Map(data.clubs.map((c) => [c.id, c.name])), [data.clubs]);
 
@@ -48,7 +50,17 @@ export function MemberProfilePage({
       date: string;
       rank: 1 | 2 | 3;
       points: number;
+      posterUrl?: string;
+      conductedBy?: string;
+      marksLine?: string;
     }> = [];
+
+    const buildMarks = (m?: number | null, tm?: number | null, g?: string) => {
+      const parts: string[] = [];
+      if (typeof m === 'number') parts.push(typeof tm === 'number' && tm > 0 ? `${m}/${tm}` : `${m} marks`);
+      if (g && g.trim()) parts.push(`Grade ${g.trim()}`);
+      return parts.join(' · ');
+    };
 
     for (const res of data.results) {
       const ranked = assignRanksWithTies(res.entries || []);
@@ -63,6 +75,9 @@ export function MemberProfilePage({
           date: res.date,
           rank,
           points: rank === 1 ? res.pointsFirst || 50 : rank === 2 ? res.pointsSecond || 30 : res.pointsThird || 15,
+          posterUrl: res.posterUrl,
+          conductedBy: res.conductedBy,
+          marksLine: buildMarks(hit.marks, hit.totalMarks, hit.grade),
         });
       } else if (matchesPerson(member, res.firstPlaceName, res.firstPlaceAdNo)) {
         won.push({
@@ -73,6 +88,8 @@ export function MemberProfilePage({
           date: res.date,
           rank: 1,
           points: res.pointsFirst || 50,
+          posterUrl: res.posterUrl,
+          conductedBy: res.conductedBy,
         });
       } else if (matchesPerson(member, res.secondPlaceName, res.secondPlaceAdNo)) {
         won.push({
@@ -83,6 +100,8 @@ export function MemberProfilePage({
           date: res.date,
           rank: 2,
           points: res.pointsSecond || 30,
+          posterUrl: res.posterUrl,
+          conductedBy: res.conductedBy,
         });
       } else if (matchesPerson(member, res.thirdPlaceName, res.thirdPlaceAdNo)) {
         won.push({
@@ -93,6 +112,8 @@ export function MemberProfilePage({
           date: res.date,
           rank: 3,
           points: res.pointsThird || 15,
+          posterUrl: res.posterUrl,
+          conductedBy: res.conductedBy,
         });
       }
     }
@@ -164,6 +185,25 @@ export function MemberProfilePage({
     });
     return matched;
   }, [member, wingRoles, data.achievements]);
+
+  const otherMembers = useMemo(() => {
+    const tierPool =
+      member.tier === 'core'
+        ? data.coreCommittee
+        : member.tier === 'sub'
+        ? data.subCommittee
+        : data.students;
+    return tierPool.filter(
+      (m) => m.id !== member.id && normalizeText(m.name) !== normalizeText(member.name)
+    );
+  }, [member, data.coreCommittee, data.subCommittee, data.students]);
+
+  const otherMembersHeading =
+    member.tier === 'core'
+      ? 'Other Core Committee Members'
+      : member.tier === 'sub'
+      ? 'Other Sub Committee Members'
+      : 'Other Students';
 
   return (
     <div className="space-y-10 pb-14">
@@ -283,6 +323,28 @@ export function MemberProfilePage({
                   </div>
                 </div>
               )}
+              {member.phone && (
+                <div className="flex items-start gap-3">
+                  <Phone className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent-bright)]" strokeWidth={1.8} />
+                  <div>
+                    <div className="text-[11px] font-medium text-[#7A8680] dark:text-[#869690]">Phone (Optional)</div>
+                    <a href={`tel:${member.phone}`} className="text-[#141A18] dark:text-[#F2F4F2] hover:text-[var(--accent-bright)] hover:underline">
+                      {member.phone}
+                    </a>
+                  </div>
+                </div>
+              )}
+              {member.email && (
+                <div className="flex items-start gap-3">
+                  <Mail className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent-bright)]" strokeWidth={1.8} />
+                  <div>
+                    <div className="text-[11px] font-medium text-[#7A8680] dark:text-[#869690]">Email (Optional)</div>
+                    <a href={`mailto:${member.email}`} className="text-[#141A18] dark:text-[#F2F4F2] hover:text-[var(--accent-bright)] hover:underline break-all">
+                      {member.email}
+                    </a>
+                  </div>
+                </div>
+              )}
               {wingRoles.length > 0 && (
                 <div className="flex items-start gap-3">
                   <Compass className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent-bright)]" strokeWidth={1.8} />
@@ -315,7 +377,7 @@ export function MemberProfilePage({
               Programs & Awards Won
             </h2>
             <p className="text-sm text-[#5D6964] dark:text-[#96A6A0] mt-1">
-              Every podium finish earned across class competitions and wing programs.
+              Automatically synced from Results, with photos & honor highlights.
             </p>
           </div>
           {personalAwards.length > 0 && (
@@ -346,78 +408,75 @@ export function MemberProfilePage({
               return (
                 <article
                   key={award.id}
-                  className={`relative overflow-hidden rounded-2xl p-6 transition-all duration-200 ${
+                  className={`podium-shine relative overflow-hidden rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-xl flex flex-col ${
                     isFirst
-                      ? 'text-white'
+                      ? 'border-[#FDE68A] text-[#3B1F02]'
                       : isSecond
-                      ? 'bg-[#F3F1EC] dark:bg-[#192420] border border-[#DDD8CC] dark:border-[#2A3B35]'
-                      : 'bg-[#FAF6EE] dark:bg-[#1D1A15] border border-[#E6DAC6] dark:border-[#3A3022]'
+                      ? 'border-[#CBD5E1] text-[#1E293B]'
+                      : 'border-[#E5B887] text-[#2C1404]'
                   }`}
-                  style={
-                    isFirst
-                      ? {
-                          background: `linear-gradient(135deg, var(--accent-deep) 0%, var(--accent-mid) 100%)`,
-                        }
-                      : undefined
-                  }
+                  style={{
+                    background: isFirst
+                      ? 'linear-gradient(145deg, #FEF3C7 0%, #F59E0B 45%, #B45309 100%)'
+                      : isSecond
+                      ? 'linear-gradient(145deg, #F8FAFC 0%, #CBD5E1 52%, #94A3B8 100%)'
+                      : 'linear-gradient(145deg, #FDE8D0 0%, #CD7F32 55%, #7C3F10 100%)',
+                  }}
                 >
-                  <div className="flex items-start justify-between gap-4 mb-4">
-                    <div
-                      className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
-                        isFirst
-                          ? 'text-[#F3D58D]'
-                          : isSecond
-                          ? 'text-[#4B5853] dark:text-[#A9B8B2]'
-                          : 'text-[#8A6122] dark:text-[#E0A947]'
-                      }`}
-                    >
-                      {isFirst ? (
-                        <Crown className="w-4 h-4" />
-                      ) : isSecond ? (
-                        <Medal className="w-4 h-4" />
-                      ) : (
-                        <Award className="w-4 h-4" />
-                      )}
-                      <span>
-                        {isFirst ? '1st Place · Winner' : isSecond ? '2nd Place · Runner-Up' : '3rd Place'}
-                      </span>
+                  {award.posterUrl && (
+                    <div className="aspect-[16/8] w-full overflow-hidden border-b border-black/10 relative">
+                      <MediaFrame
+                        src={award.posterUrl}
+                        alt={award.programName}
+                        className="w-full h-full"
+                        fallbackTitle={award.programName}
+                      />
                     </div>
-                    <span
-                      className={`font-display text-4xl font-bold leading-none tabular-nums ${
-                        isFirst
-                          ? 'text-[#F3D58D]/85'
-                          : isSecond
-                          ? 'text-[#7A8480]/55 dark:text-[#CBD5D0]/50'
-                          : 'text-[#B47B1D]/65 dark:text-[#E0A947]/55'
-                      }`}
-                    >
-                      0{award.rank}
-                    </span>
-                  </div>
+                  )}
 
-                  <h3
-                    className={`font-display text-xl sm:text-2xl font-semibold leading-snug mb-2 ${
-                      isFirst ? 'text-white' : 'text-[#141A18] dark:text-[#F2F4F2]'
-                    }`}
-                  >
-                    {award.programName}
-                  </h3>
+                  <div className="p-5 sm:p-6 relative z-10 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-start justify-between gap-4 mb-3">
+                        <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/75 shadow-xs">
+                          {isFirst ? (
+                            <Crown className="w-3.5 h-3.5 text-[#B45309]" />
+                          ) : isSecond ? (
+                            <Medal className="w-3.5 h-3.5 text-[#475569]" />
+                          ) : (
+                            <Award className="w-3.5 h-3.5 text-[#9A3412]" />
+                          )}
+                          <span>
+                            {isFirst ? '1st Place · Gold Winner' : isSecond ? '2nd Place · Silver' : '3rd Place · Bronze'}
+                          </span>
+                        </div>
+                        <span className="font-display text-3xl font-bold leading-none tabular-nums opacity-75">
+                          0{award.rank}
+                        </span>
+                      </div>
 
-                  <div
-                    className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs ${
-                      isFirst ? 'text-white/80' : 'text-[#64706B] dark:text-[#92A39C]'
-                    }`}
-                  >
-                    <button
-                      onClick={() => onNavigateClub(award.clubId)}
-                      className="hover:underline cursor-pointer"
-                    >
-                      {award.clubName}
-                    </button>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">{award.date}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums font-medium">+{award.points} pts</span>
+                      <h3 className="font-display text-xl sm:text-2xl font-bold leading-snug mb-2">
+                        {award.programName}
+                      </h3>
+
+                      <p className="text-xs leading-relaxed opacity-90 mb-3">
+                        {isFirst
+                          ? `${member.name} secured the Gold First Place finish in ${award.programName} hosted by ${award.clubName}${award.marksLine ? ` (${award.marksLine})` : ''}.`
+                          : `${member.name} achieved ${isSecond ? 'Silver Second' : 'Bronze Third'} Place in ${award.programName} under ${award.clubName}${award.marksLine ? ` (${award.marksLine})` : ''}.`}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold opacity-90 pt-3 border-t border-black/15">
+                      <button
+                        onClick={() => onNavigateClub(award.clubId)}
+                        className="hover:underline cursor-pointer"
+                      >
+                        {award.clubName}
+                      </button>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">{award.date}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">+{award.points} pts</span>
+                    </div>
                   </div>
                 </article>
               );
@@ -509,7 +568,7 @@ export function MemberProfilePage({
         </section>
       )}
 
-      {/* Highlights & Outreach Published */}
+      {/* Highlights & Outreach Published (Auto-Synced with Photos & Rich Descriptions) */}
       {(personalHighlights.length > 0 || personalOutreach.length > 0) && (
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {personalHighlights.length > 0 && (
@@ -526,21 +585,33 @@ export function MemberProfilePage({
                   View All
                 </button>
               </div>
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {personalHighlights.map((h) => (
                   <article
                     key={h.id}
-                    className="bg-[var(--bg-surface)] border border-[var(--border-line)] rounded-2xl p-5"
+                    className="bg-[var(--bg-surface)] border border-[var(--border-line)] rounded-2xl overflow-hidden transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-lg"
                   >
-                    <div className="text-xs text-[#B47B1D] dark:text-[#E0A947] font-medium mb-1">
-                      {h.prize} · <span className="font-mono tabular-nums">{h.date}</span> · +{h.points} pts
-                    </div>
-                    <h3 className="font-display text-lg font-semibold text-[var(--ink-main)]">
-                      {h.programName}
-                    </h3>
-                    {h.notes && (
-                      <p className="text-xs text-[var(--ink-muted)] mt-1">{h.notes}</p>
+                    {h.posterUrl && (
+                      <div className="aspect-[16/8] w-full overflow-hidden border-b border-[var(--border-line)]">
+                        <MediaFrame
+                          src={h.posterUrl}
+                          alt={h.programName}
+                          className="w-full h-full"
+                          fallbackTitle={h.programName}
+                        />
+                      </div>
                     )}
+                    <div className="p-5">
+                      <div className="text-xs text-[#B47B1D] dark:text-[#E0A947] font-semibold mb-1">
+                        {h.prize} · <span className="font-mono tabular-nums">{h.date}</span> · +{h.points} pts
+                      </div>
+                      <h3 className="font-display text-lg font-semibold text-[var(--ink-main)]">
+                        {h.programName}
+                      </h3>
+                      <p className="text-xs text-[var(--ink-muted)] leading-relaxed mt-1.5">
+                        {h.notes || `${member.name} earned ${h.prize} in ${h.programName}.`}
+                      </p>
+                    </div>
                   </article>
                 ))}
               </div>
@@ -561,18 +632,33 @@ export function MemberProfilePage({
                   View All
                 </button>
               </div>
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {personalOutreach.map((o) => (
                   <article
                     key={o.id}
-                    className="bg-[var(--bg-surface)] border border-[var(--border-line)] rounded-2xl p-5"
+                    className="bg-[var(--bg-surface)] border border-[var(--border-line)] rounded-2xl overflow-hidden transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-lg"
                   >
-                    <div className="text-xs text-[var(--accent-bright)] font-medium mb-1">
-                      {o.workType} · {o.platform} · <span className="font-mono tabular-nums">{o.date}</span> · +{o.points} pts
+                    {o.imageUrl && (
+                      <div className="aspect-[16/8] w-full overflow-hidden border-b border-[var(--border-line)]">
+                        <MediaFrame
+                          src={o.imageUrl}
+                          alt={o.topic}
+                          className="w-full h-full"
+                          fallbackTitle={o.topic}
+                        />
+                      </div>
+                    )}
+                    <div className="p-5">
+                      <div className="text-xs text-[var(--accent-bright)] font-semibold mb-1">
+                        {o.workType} · {o.platform} · <span className="font-mono tabular-nums">{o.date}</span> · +{o.points} pts
+                      </div>
+                      <h3 className="font-display text-lg font-semibold text-[var(--ink-main)]">
+                        {o.topic}
+                      </h3>
+                      <p className="text-xs text-[var(--ink-muted)] leading-relaxed mt-1.5">
+                        Published as a {o.workType.toLowerCase()} on <strong>{o.platform}</strong> by {member.name}. Automatically synced from Outreach Published.
+                      </p>
                     </div>
-                    <h3 className="font-display text-lg font-semibold text-[var(--ink-main)]">
-                      {o.topic}
-                    </h3>
                   </article>
                 ))}
               </div>
@@ -580,6 +666,52 @@ export function MemberProfilePage({
           )}
         </section>
       )}
+
+      {/* Other Members / Students Directory Below */}
+      {onSelectMember && otherMembers.length > 0 && (
+        <section className="space-y-4 pt-4 border-t border-[var(--border-line)]">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-2xl font-semibold text-[var(--ink-main)]">
+              {otherMembersHeading}
+            </h2>
+            <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
+              {otherMembers.length} members
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {otherMembers.map((peer) => (
+              <button
+                key={peer.id}
+                type="button"
+                onClick={() => {
+                  onSelectMember(peer);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="group flex items-center gap-3.5 rounded-2xl border border-[var(--border-line)] bg-[var(--bg-surface)] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--accent-border)] hover:shadow-md cursor-pointer"
+              >
+                <MemberAvatar
+                  name={peer.name}
+                  avatarUrl={peer.avatarUrl}
+                  sizeClass="w-14 h-14 shrink-0"
+                  textClass="text-lg"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="font-mono text-[11px] font-semibold text-[#B47B1D] dark:text-[#E0A947]">
+                    {peer.adNo}
+                  </div>
+                  <div className="font-display text-base font-semibold text-[var(--ink-main)] truncate group-hover:text-[var(--accent-bright)] transition-colors">
+                    {peer.name}
+                  </div>
+                  {peer.role && (
+                    <div className="text-xs text-[var(--ink-muted)] truncate">{peer.role}</div>
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
+

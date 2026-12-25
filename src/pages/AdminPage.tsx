@@ -1,10 +1,12 @@
 import {
   FileSpreadsheet,
   KeyRound,
+  Lock,
   LogOut,
   Plus,
   Printer,
   Trash2,
+  Unlock,
   Upload,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -17,6 +19,7 @@ import {
   saveClassSection,
   saveHighlights,
   saveOutreach,
+  saveSiteConfig,
   updateAdminCredential,
   uploadGalleryMedia,
 } from '../lib/api';
@@ -34,24 +37,33 @@ import type {
   CredentialSummary,
   GalleryItem,
   HighlightEntry,
+  HousingEntry,
   LibraryCategory,
   LibraryItem,
   Member,
   OutreachEntry,
   PortalLoginRole,
   ResultPeriod,
+  SiteConfig,
 } from '../types';
+import { HousingBoardPage } from './HousingBoardPage';
+import { HousingPage } from './HousingPage';
 import type { RoleSession } from './RoleLoginPage';
 
 interface AdminPageProps {
   data: ClassDataState;
   session: RoleSession | null;
   onUpdateSection: <K extends keyof ClassDataState>(section: K, items: ClassDataState[K]) => void;
+  onUpdateSiteConfig: (config: SiteConfig) => void;
   onRequestLogin: () => void;
   onLogout: () => void;
+  activeTab?: AdminTab;
+  onChangeTab?: (tab: AdminTab) => void;
+  isDark?: boolean;
 }
 
-type AdminTab =
+export type AdminTab =
+  | 'branding'
   | 'clubs'
   | 'periods'
   | 'credentials'
@@ -65,9 +77,12 @@ type AdminTab =
   | 'announcements'
   | 'library'
   | 'achievements'
-  | 'gallery';
+  | 'gallery'
+  | 'housing';
 
-const TABS: Array<{ id: AdminTab; label: string }> = [
+export const ADMIN_TABS: Array<{ id: AdminTab; label: string }> = [
+  { id: 'branding', label: 'Home & Branding' },
+  { id: 'housing', label: 'Housing Portal' },
   { id: 'clubs', label: 'Clubs' },
   { id: 'periods', label: 'Award Periods' },
   { id: 'credentials', label: 'Credentials' },
@@ -75,8 +90,8 @@ const TABS: Array<{ id: AdminTab; label: string }> = [
   { id: 'results', label: 'Results' },
   { id: 'highlights', label: 'Highlights' },
   { id: 'outreach', label: 'Outreach' },
-  { id: 'core', label: 'Core' },
-  { id: 'sub', label: 'Sub Comm.' },
+  { id: 'core', label: 'Core Committee' },
+  { id: 'sub', label: 'Sub Committee' },
   { id: 'students', label: 'Students' },
   { id: 'announcements', label: 'Announcements' },
   { id: 'library', label: 'Library' },
@@ -88,20 +103,55 @@ export function AdminPage({
   data,
   session,
   onUpdateSection,
+  onUpdateSiteConfig,
   onRequestLogin,
   onLogout,
+  activeTab,
+  onChangeTab,
+  isDark = false,
 }: AdminPageProps) {
-  const [tab, setTab] = useState<AdminTab>('clubs');
+  const [internalTab, setInternalTab] = useState<AdminTab>('branding');
+  const tab = activeTab ?? internalTab;
+  const setTab = (next: AdminTab) => {
+    setInternalTab(next);
+    onChangeTab?.(next);
+  };
+  const [housingAdminMode, setHousingAdminMode] = useState<'pages' | 'manage'>('pages');
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Home & Branding (siteConfig) draft
+  const [brandingDraft, setBrandingDraft] = useState<SiteConfig>({
+    logoUrl: data.siteConfig?.logoUrl || '',
+    heroImageUrl: data.siteConfig?.heroImageUrl || '',
+    chronicleImageUrl: data.siteConfig?.chronicleImageUrl || '',
+    homeTitle: data.siteConfig?.homeTitle || '',
+    homeTagline: data.siteConfig?.homeTagline || '',
+    homeDescription: data.siteConfig?.homeDescription || '',
+    housingLocked: data.siteConfig?.housingLocked !== false,
+    housingMessage: data.siteConfig?.housingMessage || '',
+  });
+
+  useEffect(() => {
+    setBrandingDraft({
+      logoUrl: data.siteConfig?.logoUrl || '',
+      heroImageUrl: data.siteConfig?.heroImageUrl || '',
+      chronicleImageUrl: data.siteConfig?.chronicleImageUrl || '',
+      homeTitle: data.siteConfig?.homeTitle || '',
+      homeTagline: data.siteConfig?.homeTagline || '',
+      homeDescription: data.siteConfig?.homeDescription || '',
+      housingLocked: data.siteConfig?.housingLocked !== false,
+      housingMessage: data.siteConfig?.housingMessage || '',
+    });
+  }, [data.siteConfig]);
+
   // Selected club detail view inside Admin > Clubs
   const [inspectedClubId, setInspectedClubId] = useState<string>(data.clubs[0]?.id || '');
 
-  // Credentials state
+  // Credentials state (default to 'all' so Admin sees & edits every account at once)
   const [credentials, setCredentials] = useState<CredentialSummary[]>([]);
-  const [credRoleFilter, setCredRoleFilter] = useState<PortalLoginRole>('club');
+  const [credRoleFilter, setCredRoleFilter] = useState<'all' | PortalLoginRole>('all');
   const [newCredRole, setNewCredRole] = useState<PortalLoginRole>('admin');
   const [newCredUser, setNewCredUser] = useState('');
   const [newCredPass, setNewCredPass] = useState('');
@@ -124,7 +174,9 @@ export function AdminPage({
   const [clubTagline, setClubTagline] = useState('');
   const [clubDesc, setClubDesc] = useState('');
   const [clubChair, setClubChair] = useState('');
+  const [clubChairAvatar, setClubChairAvatar] = useState('');
   const [clubConvener, setClubConvener] = useState('');
+  const [clubConvenerAvatar, setClubConvenerAvatar] = useState('');
 
   // Member add/edit form (core / sub / students)
   const [memberFormId, setMemberFormId] = useState<string | null>(null);
@@ -135,6 +187,8 @@ export function AdminPage({
   const [memberAddress, setMemberAddress] = useState('');
   const [memberExpertise, setMemberExpertise] = useState('');
   const [memberAvatar, setMemberAvatar] = useState('');
+  const [memberEmail, setMemberEmail] = useState('');
+  const [memberPhone, setMemberPhone] = useState('');
 
   // Announcement form
   const [annTitle, setAnnTitle] = useState('');
@@ -143,6 +197,7 @@ export function AdminPage({
   const [annVenue, setAnnVenue] = useState('');
   const [annCat, setAnnCat] = useState('Literary');
   const [annDesc, setAnnDesc] = useState('');
+  const [annImg, setAnnImg] = useState('');
 
   // Library form
   const [libTitle, setLibTitle] = useState('');
@@ -150,7 +205,16 @@ export function AdminPage({
   const [libCat, setLibCat] = useState<LibraryCategory>('Articles');
   const [libYear, setLibYear] = useState('2026');
   const [libSummary, setLibSummary] = useState('');
+  const [libContent, setLibContent] = useState('');
   const [libUrl, setLibUrl] = useState('');
+
+  // Housing form
+  const [hsUnit, setHsUnit] = useState('');
+  const [hsResident, setHsResident] = useState('');
+  const [hsRole, setHsRole] = useState('');
+  const [hsContact, setHsContact] = useState('');
+  const [hsDesc, setHsDesc] = useState('');
+  const [hsImg, setHsImg] = useState('');
 
   // Achievement form
   const [achTitle, setAchTitle] = useState('');
@@ -172,6 +236,7 @@ export function AdminPage({
   const [hlDate, setHlDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [hlPrize, setHlPrize] = useState('');
   const [hlPoints, setHlPoints] = useState(20);
+  const [hlPoster, setHlPoster] = useState('');
 
   const [outStudent, setOutStudent] = useState(data.students[0]?.name || '');
   const [outTopic, setOutTopic] = useState('');
@@ -179,6 +244,7 @@ export function AdminPage({
   const [outType, setOutType] = useState('Article');
   const [outDate, setOutDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [outPoints, setOutPoints] = useState(10);
+  const [outImg, setOutImg] = useState('');
 
   // Periods local editor
   const [periodsDraft, setPeriodsDraft] = useState<ResultPeriod[]>(data.periods);
@@ -278,10 +344,10 @@ export function AdminPage({
       description: clubDesc.trim() || 'Student-led wing conducting programs and competitions.',
       chairmanName: (clubChair.trim() || existing?.chairmanName || 'CHAIRMAN').toUpperCase(),
       chairmanAdNo: existing?.chairmanAdNo || '',
-      chairmanAvatar: existing?.chairmanAvatar,
+      chairmanAvatar: clubChairAvatar.trim() || undefined,
       convenerName: (clubConvener.trim() || existing?.convenerName || 'CONVENER').toUpperCase(),
       convenerAdNo: existing?.convenerAdNo || '',
-      convenerAvatar: existing?.convenerAvatar,
+      convenerAvatar: clubConvenerAvatar.trim() || undefined,
       points: existing?.points || 0,
       accentColor: existing?.accentColor || '#0F5132',
     };
@@ -295,7 +361,9 @@ export function AdminPage({
     setClubTagline('');
     setClubDesc('');
     setClubChair('');
+    setClubChairAvatar('');
     setClubConvener('');
+    setClubConvenerAvatar('');
     setInspectedClubId(club.id);
   };
 
@@ -322,6 +390,8 @@ export function AdminPage({
       address: memberAddress.trim() || 'Campus Residence',
       expertise: memberExpertise.trim(),
       avatarUrl: memberAvatar.trim() || undefined,
+      email: memberEmail.trim() || undefined,
+      phone: memberPhone.trim() || undefined,
     };
     const next = memberFormId ? list.map((x) => (x.id === memberFormId ? m : x)) : [m, ...list];
     await persistSection(section, next, memberFormId ? 'Profile updated.' : 'Profile added.');
@@ -333,6 +403,8 @@ export function AdminPage({
     setMemberAddress('');
     setMemberExpertise('');
     setMemberAvatar('');
+    setMemberEmail('');
+    setMemberPhone('');
   };
 
   // Credential CRUD
@@ -528,6 +600,8 @@ export function AdminPage({
             <input value={memberRole} onChange={(e) => setMemberRole(e.target.value)} placeholder="Role / Designation" className="px-3 py-2 text-sm rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
             <input value={memberAddress} onChange={(e) => setMemberAddress(e.target.value)} placeholder="Address" className="px-3 py-2 text-sm rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
             <input value={memberExpertise} onChange={(e) => setMemberExpertise(e.target.value)} placeholder="Expertise / Skills" className="px-3 py-2 text-sm rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+            <input type="email" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} placeholder="Email (Optional)" className="px-3 py-2 text-sm rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+            <input type="tel" value={memberPhone} onChange={(e) => setMemberPhone(e.target.value)} placeholder="Phone No. (Optional)" className="px-3 py-2 text-sm rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
             <div className="flex gap-2">
               <input value={memberAvatar} onChange={(e) => setMemberAvatar(e.target.value)} placeholder="Photo URL" className="flex-1 px-3 py-2 text-sm rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
               <label className="inline-flex items-center px-3 py-2 text-xs font-medium rounded-xl border border-[var(--border-line)] bg-[var(--bg-surface)] cursor-pointer shrink-0">
@@ -582,6 +656,8 @@ export function AdminPage({
                     setMemberAddress(m.address);
                     setMemberExpertise(m.expertise);
                     setMemberAvatar(m.avatarUrl || '');
+                    setMemberEmail(m.email || '');
+                    setMemberPhone(m.phone || '');
                   }}
                   className="px-2.5 py-1 text-xs rounded-lg border border-[var(--border-line)] cursor-pointer"
                 >
@@ -629,25 +705,11 @@ export function AdminPage({
         </button>
       </div>
 
-      {/* Scrollable Tabs */}
-      <div className="print:hidden flex gap-1.5 overflow-x-auto pb-1">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => {
-              setTab(t.id);
-              setStatusMsg('');
-              setErrorMsg('');
-            }}
-            className={`px-3.5 py-2 text-xs font-medium rounded-xl whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-              tab === t.id
-                ? 'bg-[var(--accent)] text-white'
-                : 'bg-[var(--bg-surface)] border border-[var(--border-line)] text-[var(--ink-muted)] hover:text-[var(--ink-main)]'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      {/* Active Admin Section Heading (tabs live in the left sidebar) */}
+      <div className="print:hidden flex items-center justify-between gap-2 px-1">
+        <div className="text-xs font-mono uppercase tracking-wider text-[var(--accent-bright)]">
+          Section: {ADMIN_TABS.find((t) => t.id === tab)?.label || tab}
+        </div>
       </div>
 
       {statusMsg && (
@@ -663,6 +725,204 @@ export function AdminPage({
 
       {/* Main Content Card */}
       <section className="rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-line)] p-5 sm:p-7 print:border-0 print:p-0 print:bg-white">
+        {/* 0. HOME & BRANDING */}
+        {tab === 'branding' && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSaving(true);
+              try {
+                const saved = await saveSiteConfig(brandingDraft, adminToken);
+                onUpdateSiteConfig(saved);
+                notify('Home page logo, photos, and text updated.');
+              } catch (err) {
+                fail(err);
+              } finally {
+                setSaving(false);
+              }
+            }}
+            className="space-y-6"
+          >
+            <div>
+              <h2 className="font-display text-2xl font-semibold text-[var(--ink-main)]">
+                Home Page Logo, Photos & Text
+              </h2>
+              <p className="text-xs text-[var(--ink-muted)] mt-1">
+                Upload new images or paste URLs to update the logo, hero background photo, and courtyard showcase photo across the portal.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Logo */}
+              <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-4 space-y-3">
+                <div className="text-xs font-semibold text-[var(--ink-main)]">Class Logo</div>
+                <div className="h-28 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-line)] flex items-center justify-center overflow-hidden">
+                  {brandingDraft.logoUrl ? (
+                    <img src={brandingDraft.logoUrl} alt="Logo preview" referrerPolicy="no-referrer" className="h-20 w-20 object-cover rounded-xl" />
+                  ) : (
+                    <span className="text-xs text-[var(--ink-muted)]">Default Lantern Logo</span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    value={brandingDraft.logoUrl || ''}
+                    onChange={(e) => setBrandingDraft((prev) => ({ ...prev, logoUrl: e.target.value }))}
+                    placeholder="Logo URL"
+                    className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]"
+                  />
+                  <label className="inline-flex items-center px-3 py-2 text-xs font-medium rounded-xl border border-[var(--border-line)] bg-[var(--bg-surface)] cursor-pointer shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleUploadAsset(e.target.files?.[0] || null, (url) =>
+                          setBrandingDraft((prev) => ({ ...prev, logoUrl: url }))
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+                {brandingDraft.logoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setBrandingDraft((prev) => ({ ...prev, logoUrl: '' }))}
+                    className="text-[11px] text-red-500 hover:underline cursor-pointer"
+                  >
+                    Reset to default logo
+                  </button>
+                )}
+              </div>
+
+              {/* Hero Background */}
+              <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-4 space-y-3">
+                <div className="text-xs font-semibold text-[var(--ink-main)]">Hero Background Photo</div>
+                <div className="h-28 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-line)] overflow-hidden flex items-center justify-center">
+                  {brandingDraft.heroImageUrl ? (
+                    <img src={brandingDraft.heroImageUrl} alt="Hero preview" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-xs text-[var(--ink-muted)]">Default Hero Photo</span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    value={brandingDraft.heroImageUrl || ''}
+                    onChange={(e) => setBrandingDraft((prev) => ({ ...prev, heroImageUrl: e.target.value }))}
+                    placeholder="Hero photo URL"
+                    className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]"
+                  />
+                  <label className="inline-flex items-center px-3 py-2 text-xs font-medium rounded-xl border border-[var(--border-line)] bg-[var(--bg-surface)] cursor-pointer shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleUploadAsset(e.target.files?.[0] || null, (url) =>
+                          setBrandingDraft((prev) => ({ ...prev, heroImageUrl: url }))
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+                {brandingDraft.heroImageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setBrandingDraft((prev) => ({ ...prev, heroImageUrl: '' }))}
+                    className="text-[11px] text-red-500 hover:underline cursor-pointer"
+                  >
+                    Reset to default hero photo
+                  </button>
+                )}
+              </div>
+
+              {/* Chronicle Courtyard Photo */}
+              <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-4 space-y-3">
+                <div className="text-xs font-semibold text-[var(--ink-main)]">Chronicle Courtyard Photo</div>
+                <div className="h-28 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-line)] overflow-hidden flex items-center justify-center">
+                  {brandingDraft.chronicleImageUrl ? (
+                    <img src={brandingDraft.chronicleImageUrl} alt="Chronicle preview" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-xs text-[var(--ink-muted)]">Default Courtyard Photo</span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    value={brandingDraft.chronicleImageUrl || ''}
+                    onChange={(e) => setBrandingDraft((prev) => ({ ...prev, chronicleImageUrl: e.target.value }))}
+                    placeholder="Courtyard photo URL"
+                    className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]"
+                  />
+                  <label className="inline-flex items-center px-3 py-2 text-xs font-medium rounded-xl border border-[var(--border-line)] bg-[var(--bg-surface)] cursor-pointer shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleUploadAsset(e.target.files?.[0] || null, (url) =>
+                          setBrandingDraft((prev) => ({ ...prev, chronicleImageUrl: url }))
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+                {brandingDraft.chronicleImageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setBrandingDraft((prev) => ({ ...prev, chronicleImageUrl: '' }))}
+                    className="text-[11px] text-red-500 hover:underline cursor-pointer"
+                  >
+                    Reset to default photo
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">Home Title</label>
+                <input
+                  value={brandingDraft.homeTitle || ''}
+                  onChange={(e) => setBrandingDraft((prev) => ({ ...prev, homeTitle: e.target.value }))}
+                  placeholder="AL-MISBAH FRIENDS"
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">Tagline</label>
+                <input
+                  value={brandingDraft.homeTagline || ''}
+                  onChange={(e) => setBrandingDraft((prev) => ({ ...prev, homeTagline: e.target.value }))}
+                  placeholder="Illumination in Knowledge, Grace in Brotherhood"
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-medium text-[var(--ink-muted)] mb-1">Short Description</label>
+                <textarea
+                  rows={2}
+                  value={brandingDraft.homeDescription || ''}
+                  onChange={(e) => setBrandingDraft((prev) => ({ ...prev, homeDescription: e.target.value }))}
+                  placeholder="Brief class welcome paragraph..."
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2.5 text-sm font-medium rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white cursor-pointer"
+              >
+                {saving ? 'Saving...' : 'Save Home & Branding'}
+              </button>
+            </div>
+          </form>
+        )}
+
         {/* 1. CLUBS */}
         {tab === 'clubs' && (
           <div className="space-y-6">
@@ -678,9 +938,52 @@ export function AdminPage({
                 <input value={clubConvener} onChange={(e) => setClubConvener(e.target.value)} placeholder="Convener Name" className="px-3 py-2 text-sm uppercase rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
                 <input value={clubDesc} onChange={(e) => setClubDesc(e.target.value)} placeholder="Description" className="px-3 py-2 text-sm rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="flex items-center gap-2">
+                  {clubChairAvatar ? (
+                    <img src={clubChairAvatar} alt="Chairman preview" referrerPolicy="no-referrer" className="w-9 h-9 rounded-full object-cover shrink-0 border border-[var(--border-line)]" />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-line)] shrink-0 flex items-center justify-center text-[10px] text-[var(--ink-muted)]">CH</div>
+                  )}
+                  <input value={clubChairAvatar} onChange={(e) => setClubChairAvatar(e.target.value)} placeholder="Chairman Photo URL" className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                  <label className="inline-flex items-center px-3 py-2 text-xs font-medium rounded-xl border border-[var(--border-line)] bg-[var(--bg-surface)] cursor-pointer shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadAsset(e.target.files?.[0] || null, (url) => setClubChairAvatar(url))} />
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {clubConvenerAvatar ? (
+                    <img src={clubConvenerAvatar} alt="Convener preview" referrerPolicy="no-referrer" className="w-9 h-9 rounded-full object-cover shrink-0 border border-[var(--border-line)]" />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-line)] shrink-0 flex items-center justify-center text-[10px] text-[var(--ink-muted)]">CV</div>
+                  )}
+                  <input value={clubConvenerAvatar} onChange={(e) => setClubConvenerAvatar(e.target.value)} placeholder="Convener Photo URL" className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                  <label className="inline-flex items-center px-3 py-2 text-xs font-medium rounded-xl border border-[var(--border-line)] bg-[var(--bg-surface)] cursor-pointer shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadAsset(e.target.files?.[0] || null, (url) => setClubConvenerAvatar(url))} />
+                  </label>
+                </div>
+              </div>
+
               <div className="flex justify-end gap-2">
                 {clubFormId && (
-                  <button type="button" onClick={() => setClubFormId(null)} className="px-3 py-1.5 text-xs rounded-lg border border-[var(--border-line)] cursor-pointer">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClubFormId(null);
+                      setClubName('');
+                      setClubShort('');
+                      setClubTagline('');
+                      setClubDesc('');
+                      setClubChair('');
+                      setClubChairAvatar('');
+                      setClubConvener('');
+                      setClubConvenerAvatar('');
+                    }}
+                    className="px-3 py-1.5 text-xs rounded-lg border border-[var(--border-line)] cursor-pointer"
+                  >
                     Cancel
                   </button>
                 )}
@@ -727,7 +1030,9 @@ export function AdminPage({
                               setClubTagline(c.tagline);
                               setClubDesc(c.description);
                               setClubChair(c.chairmanName);
+                              setClubChairAvatar(c.chairmanAvatar || '');
                               setClubConvener(c.convenerName);
+                              setClubConvenerAvatar(c.convenerAvatar || '');
                             }}
                             className="hover:underline text-[var(--ink-main)] cursor-pointer"
                           >
@@ -866,10 +1171,10 @@ export function AdminPage({
           <div className="space-y-6">
             <form onSubmit={handleAddCred} className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-5 space-y-3">
               <h2 className="font-display text-lg font-semibold text-[var(--ink-main)]">
-                Add New Portal Account
+                All Portal Accounts & Passwords
               </h2>
               <p className="text-xs text-[var(--ink-muted)]">
-                Passwords are stored as salted scrypt hashes on the server and always masked as •••••• here.
+                Every portal username (Admin, Housing Admin, all Clubs, Highlights, Outreach) is listed below. Click Edit on any account to change its username or password immediately. Passwords are stored securely hashed on the server and masked as ••••••.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <select
@@ -881,6 +1186,7 @@ export function AdminPage({
                   <option value="club">Club</option>
                   <option value="highlights">Highlights</option>
                   <option value="outreach">Outreach</option>
+                  <option value="housing">Housing Admin</option>
                 </select>
                 <input required value={newCredUser} onChange={(e) => setNewCredUser(e.target.value)} placeholder="Username" className="px-3 py-2 text-sm rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
                 <input required type="password" minLength={4} value={newCredPass} onChange={(e) => setNewCredPass(e.target.value)} placeholder="Password" className="px-3 py-2 text-sm rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
@@ -904,7 +1210,7 @@ export function AdminPage({
             </form>
 
             <div className="flex flex-wrap gap-2">
-              {(['admin', 'club', 'highlights', 'outreach'] as PortalLoginRole[]).map((r) => (
+              {(['all', 'admin', 'club', 'highlights', 'outreach', 'housing'] as const).map((r) => (
                 <button
                   key={r}
                   type="button"
@@ -915,14 +1221,14 @@ export function AdminPage({
                       : 'bg-[var(--bg-canvas)] text-[var(--ink-muted)]'
                   }`}
                 >
-                  {r} ({credentials.filter((c) => c.role === r).length})
+                  {r} ({r === 'all' ? credentials.length : credentials.filter((c) => c.role === r).length})
                 </button>
               ))}
             </div>
 
             <div className="max-h-96 overflow-y-auto space-y-2 pr-1">
               {credentials
-                .filter((c) => c.role === credRoleFilter)
+                .filter((c) => credRoleFilter === 'all' || c.role === credRoleFilter)
                 .map((c) => (
                   <div key={c.id} className="p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-line)] flex flex-wrap items-center justify-between gap-3">
                     {editingCredId === c.id ? (
@@ -935,8 +1241,11 @@ export function AdminPage({
                     ) : (
                       <>
                         <div>
-                          <div className="text-sm font-semibold text-[var(--ink-main)]">
-                            {c.username}{' '}
+                          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--ink-main)]">
+                            <span>{c.username}</span>
+                            <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent-bright)]">
+                              {c.role}
+                            </span>
                             {c.clubId && (
                               <span className="text-xs font-normal text-[var(--accent-bright)]">
                                 ({clubMap.get(c.clubId) || c.clubId})
@@ -1124,6 +1433,7 @@ export function AdminPage({
                   date: hlDate,
                   prize: hlPrize.trim(),
                   points: Number(hlPoints) || 20,
+                  posterUrl: hlPoster.trim() || undefined,
                 };
                 const next = [entry, ...data.highlights];
                 setSaving(true);
@@ -1132,6 +1442,7 @@ export function AdminPage({
                   onUpdateSection('highlights', next);
                   setHlProg('');
                   setHlPrize('');
+                  setHlPoster('');
                   notify('Highlight added.');
                 } catch (err) {
                   fail(err);
@@ -1139,20 +1450,38 @@ export function AdminPage({
                   setSaving(false);
                 }
               }}
-              className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+              className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-4 space-y-3"
             >
-              <input required value={hlProg} onChange={(e) => setHlProg(e.target.value)} placeholder="PROGRAM NAME" className="px-3 py-2 text-xs uppercase rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
-              <select value={hlStudent} onChange={(e) => setHlStudent(e.target.value)} className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]">
-                {studentNames.map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-              <input required value={hlPrize} onChange={(e) => setHlPrize(e.target.value)} placeholder="Prize" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
-              <input type="number" value={hlPoints} onChange={(e) => setHlPoints(Number(e.target.value))} placeholder="Points" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
-              <button type="submit" disabled={saving} className="px-4 py-2 text-xs font-medium rounded-xl bg-[var(--accent)] text-white cursor-pointer">Add Highlight</button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <input required value={hlProg} onChange={(e) => setHlProg(e.target.value)} placeholder="PROGRAM NAME" className="px-3 py-2 text-xs uppercase rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <select value={hlStudent} onChange={(e) => setHlStudent(e.target.value)} className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]">
+                  {studentNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+                <input required value={hlPrize} onChange={(e) => setHlPrize(e.target.value)} placeholder="Prize" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <input type="date" value={hlDate} onChange={(e) => setHlDate(e.target.value)} className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <input type="number" value={hlPoints} onChange={(e) => setHlPoints(Number(e.target.value))} placeholder="Points" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {hlPoster && (
+                  <img src={hlPoster} alt="Highlight preview" referrerPolicy="no-referrer" className="w-10 h-10 rounded-lg object-cover border border-[var(--border-line)]" />
+                )}
+                <input value={hlPoster} onChange={(e) => setHlPoster(e.target.value)} placeholder="Poster / Photo URL (optional)" className="flex-1 min-w-[180px] px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <label className="inline-flex items-center px-3 py-2 text-xs font-medium rounded-xl border border-[var(--border-line)] bg-[var(--bg-surface)] cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5 mr-1" /> Photo
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadAsset(e.target.files?.[0] || null, (url) => setHlPoster(url))} />
+                </label>
+                <button type="submit" disabled={saving} className="px-4 py-2 text-xs font-medium rounded-xl bg-[var(--accent)] text-white cursor-pointer">Add Highlight</button>
+              </div>
             </form>
             <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
               {data.highlights.map((h) => (
-                <div key={h.id} className="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-line)] text-xs">
-                  <span><strong>{h.programName}</strong> — {h.studentName} ({h.prize}, +{h.points} pts)</span>
+                <div key={h.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-line)] text-xs">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {h.posterUrl && (
+                      <img src={h.posterUrl} alt={h.programName} referrerPolicy="no-referrer" className="w-10 h-10 rounded-lg object-cover shrink-0 border border-[var(--border-line)]" />
+                    )}
+                    <span className="truncate"><strong>{h.programName}</strong> — {h.studentName} ({h.prize}, +{h.points} pts)</span>
+                  </div>
                   <button
                     type="button"
                     onClick={async () => {
@@ -1161,7 +1490,7 @@ export function AdminPage({
                       onUpdateSection('highlights', next);
                       notify('Highlight deleted.');
                     }}
-                    className="p-1 text-red-500 cursor-pointer"
+                    className="p-1 text-red-500 cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -1185,6 +1514,7 @@ export function AdminPage({
                   workType: outType,
                   date: outDate,
                   points: Number(outPoints) || 10,
+                  imageUrl: outImg.trim() || undefined,
                 };
                 const next = [entry, ...data.outreach];
                 setSaving(true);
@@ -1193,6 +1523,7 @@ export function AdminPage({
                   onUpdateSection('outreach', next);
                   setOutTopic('');
                   setOutPlatform('');
+                  setOutImg('');
                   notify('Outreach entry added.');
                 } catch (err) {
                   fail(err);
@@ -1200,21 +1531,39 @@ export function AdminPage({
                   setSaving(false);
                 }
               }}
-              className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5"
+              className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-4 space-y-3"
             >
-              <select value={outStudent} onChange={(e) => setOutStudent(e.target.value)} className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]">
-                {studentNames.map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-              <input required value={outTopic} onChange={(e) => setOutTopic(e.target.value)} placeholder="Topic" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
-              <input required value={outPlatform} onChange={(e) => setOutPlatform(e.target.value)} placeholder="Web / App" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
-              <input value={outType} onChange={(e) => setOutType(e.target.value)} placeholder="Poem/Article" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
-              <input type="number" value={outPoints} onChange={(e) => setOutPoints(Number(e.target.value))} placeholder="Pts" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
-              <button type="submit" disabled={saving} className="px-4 py-2 text-xs font-medium rounded-xl bg-[var(--accent)] text-white cursor-pointer">Add Outreach</button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+                <select value={outStudent} onChange={(e) => setOutStudent(e.target.value)} className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]">
+                  {studentNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+                <input required value={outTopic} onChange={(e) => setOutTopic(e.target.value)} placeholder="Topic" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <input required value={outPlatform} onChange={(e) => setOutPlatform(e.target.value)} placeholder="Web / App" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <input value={outType} onChange={(e) => setOutType(e.target.value)} placeholder="Poem/Article" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <input type="date" value={outDate} onChange={(e) => setOutDate(e.target.value)} className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <input type="number" value={outPoints} onChange={(e) => setOutPoints(Number(e.target.value))} placeholder="Pts" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {outImg && (
+                  <img src={outImg} alt="Outreach preview" referrerPolicy="no-referrer" className="w-10 h-10 rounded-lg object-cover border border-[var(--border-line)]" />
+                )}
+                <input value={outImg} onChange={(e) => setOutImg(e.target.value)} placeholder="Photo URL (optional)" className="flex-1 min-w-[180px] px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <label className="inline-flex items-center px-3 py-2 text-xs font-medium rounded-xl border border-[var(--border-line)] bg-[var(--bg-surface)] cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5 mr-1" /> Photo
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadAsset(e.target.files?.[0] || null, (url) => setOutImg(url))} />
+                </label>
+                <button type="submit" disabled={saving} className="px-4 py-2 text-xs font-medium rounded-xl bg-[var(--accent)] text-white cursor-pointer">Add Outreach</button>
+              </div>
             </form>
             <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
               {data.outreach.map((o) => (
-                <div key={o.id} className="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-line)] text-xs">
-                  <span><strong>{o.topic}</strong> — {o.studentName} ({o.platform}, +{o.points} pts)</span>
+                <div key={o.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-line)] text-xs">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {o.imageUrl && (
+                      <img src={o.imageUrl} alt={o.topic} referrerPolicy="no-referrer" className="w-10 h-10 rounded-lg object-cover shrink-0 border border-[var(--border-line)]" />
+                    )}
+                    <span className="truncate"><strong>{o.topic}</strong> — {o.studentName} ({o.platform}, +{o.points} pts)</span>
+                  </div>
                   <button
                     type="button"
                     onClick={async () => {
@@ -1223,7 +1572,7 @@ export function AdminPage({
                       onUpdateSection('outreach', next);
                       notify('Outreach deleted.');
                     }}
-                    className="p-1 text-red-500 cursor-pointer"
+                    className="p-1 text-red-500 cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -1252,11 +1601,13 @@ export function AdminPage({
                   venue: annVenue.trim() || 'Main Auditorium',
                   category: annCat,
                   description: annDesc.trim(),
+                  imageUrl: annImg.trim() || undefined,
                 };
                 await persistSection('announcements', [item, ...data.announcements], 'Announcement published.');
                 setAnnTitle('');
                 setAnnVenue('');
                 setAnnDesc('');
+                setAnnImg('');
               }}
               className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-4 space-y-3"
             >
@@ -1269,16 +1620,29 @@ export function AdminPage({
                 <input value={annVenue} onChange={(e) => setAnnVenue(e.target.value)} placeholder="Venue" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
               </div>
               <input value={annDesc} onChange={(e) => setAnnDesc(e.target.value)} placeholder="Short description" className="w-full px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
-              <div className="flex justify-between items-center">
-                <input value={annCat} onChange={(e) => setAnnCat(e.target.value)} placeholder="Category" className="px-3 py-1.5 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+              <div className="flex flex-wrap items-center gap-2">
+                {annImg && (
+                  <img src={annImg} alt="Announcement preview" referrerPolicy="no-referrer" className="w-10 h-10 rounded-lg object-cover border border-[var(--border-line)]" />
+                )}
+                <input value={annCat} onChange={(e) => setAnnCat(e.target.value)} placeholder="Category" className="w-36 px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <input value={annImg} onChange={(e) => setAnnImg(e.target.value)} placeholder="Photo URL (optional)" className="flex-1 min-w-[160px] px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <label className="inline-flex items-center px-3 py-2 text-xs font-medium rounded-xl border border-[var(--border-line)] bg-[var(--bg-surface)] cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5 mr-1" /> Photo
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadAsset(e.target.files?.[0] || null, (url) => setAnnImg(url))} />
+                </label>
                 <button type="submit" disabled={saving} className="px-4 py-2 text-xs font-medium rounded-xl bg-[var(--accent)] text-white cursor-pointer">Add Announcement</button>
               </div>
             </form>
             <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
               {data.announcements.map((a) => (
-                <div key={a.id} className="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-line)] text-xs">
-                  <span><strong>{a.title}</strong> · {clubMap.get(a.clubId)} · {a.date}</span>
-                  <button type="button" onClick={() => persistSection('announcements', data.announcements.filter((x) => x.id !== a.id), 'Deleted.')} className="p-1 text-red-500 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                <div key={a.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-line)] text-xs">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {a.imageUrl && (
+                      <img src={a.imageUrl} alt={a.title} referrerPolicy="no-referrer" className="w-12 h-9 rounded-lg object-cover shrink-0 border border-[var(--border-line)]" />
+                    )}
+                    <span className="truncate"><strong>{a.title}</strong> · {clubMap.get(a.clubId)} · {a.date}</span>
+                  </div>
+                  <button type="button" onClick={() => persistSection('announcements', data.announcements.filter((x) => x.id !== a.id), 'Deleted.')} className="p-1 text-red-500 cursor-pointer shrink-0"><Trash2 className="w-3.5 h-3.5" /></button>
                 </div>
               ))}
             </div>
@@ -1298,12 +1662,14 @@ export function AdminPage({
                   category: libCat,
                   year: libYear,
                   summary: libSummary.trim(),
+                  content: libContent.trim() || undefined,
                   downloadUrl: libUrl.trim() || undefined,
                 };
                 await persistSection('library', [item, ...data.library], 'Library item added.');
                 setLibTitle('');
                 setLibAuthor('');
                 setLibSummary('');
+                setLibContent('');
                 setLibUrl('');
               }}
               className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-4 space-y-3"
@@ -1319,9 +1685,10 @@ export function AdminPage({
                 </select>
                 <input value={libYear} onChange={(e) => setLibYear(e.target.value)} placeholder="Year" className="px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
               </div>
-              <input value={libSummary} onChange={(e) => setLibSummary(e.target.value)} placeholder="Summary" className="w-full px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+              <input value={libSummary} onChange={(e) => setLibSummary(e.target.value)} placeholder="Short summary" className="w-full px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+              <textarea rows={4} value={libContent} onChange={(e) => setLibContent(e.target.value)} placeholder="Full readable text (shown inside Read modal and exported into PDF download)" className="w-full px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
               <div className="flex gap-2">
-                <input value={libUrl} onChange={(e) => setLibUrl(e.target.value)} placeholder="Download / Read URL (optional)" className="flex-1 px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
+                <input value={libUrl} onChange={(e) => setLibUrl(e.target.value)} placeholder="External PDF / link URL (optional)" className="flex-1 px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]" />
                 <button type="submit" disabled={saving} className="px-4 py-2 text-xs font-medium rounded-xl bg-[var(--accent)] text-white cursor-pointer">Add Item</button>
               </div>
             </form>
@@ -1455,6 +1822,156 @@ export function AdminPage({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+        {/* 15. HOUSING APPROVAL, ALL 9 PAGES & MANAGEMENT */}
+        {tab === 'housing' && (
+          <div className="space-y-6">
+            <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  {brandingDraft.housingLocked !== false ? (
+                    <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                  ) : (
+                    <Unlock className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  )}
+                  <h2 className="font-display text-xl font-semibold text-[var(--ink-main)]">
+                    Housing Public Access is {brandingDraft.housingLocked !== false ? 'LOCKED' : 'APPROVED & OPEN'}
+                  </h2>
+                </div>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Keep public Housing locked or unlock it for visitors. Below, Admin can always browse all 9 Housing pages and manage Housing data directly.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={saving}
+                onClick={async () => {
+                  const nextLocked = brandingDraft.housingLocked === false;
+                  const nextConfig: SiteConfig = { ...brandingDraft, housingLocked: nextLocked };
+                  setSaving(true);
+                  try {
+                    const saved = await saveSiteConfig(nextConfig, adminToken);
+                    setBrandingDraft(saved);
+                    onUpdateSiteConfig(saved);
+                    notify(nextLocked ? 'Housing page is now locked.' : 'Housing page approved and unlocked.');
+                  } catch (err) {
+                    fail(err);
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+                className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-xl text-white shrink-0 cursor-pointer ${
+                  brandingDraft.housingLocked !== false
+                    ? 'bg-emerald-700 hover:bg-emerald-800'
+                    : 'bg-amber-700 hover:bg-amber-800'
+                }`}
+              >
+                {brandingDraft.housingLocked !== false ? (
+                  <>
+                    <Unlock className="w-4 h-4" />
+                    <span>Approve & Unlock Housing</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4" />
+                    <span>Lock Housing Again</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-line)] p-4 flex flex-col sm:flex-row gap-2">
+              <input
+                value={brandingDraft.housingMessage || ''}
+                onChange={(e) => setBrandingDraft((prev) => ({ ...prev, housingMessage: e.target.value }))}
+                placeholder="Locked screen message (optional)"
+                className="flex-1 px-3 py-2 text-xs rounded-xl bg-[var(--bg-surface)] border border-[var(--border-line)]"
+              />
+              <button
+                type="button"
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    const saved = await saveSiteConfig(brandingDraft, adminToken);
+                    onUpdateSiteConfig(saved);
+                    notify('Housing message saved.');
+                  } catch (err) {
+                    fail(err);
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+                className="px-4 py-2 text-xs font-medium rounded-xl bg-[var(--accent)] text-white cursor-pointer"
+              >
+                Save Message
+              </button>
+            </div>
+
+            {/* Switch between browsing ALL 9 Housing pages & Managing Housing Data directly */}
+            <div className="flex flex-wrap gap-2 border-b border-[var(--border-line)] pb-3">
+              <button
+                type="button"
+                onClick={() => setHousingAdminMode('pages')}
+                className={`px-4 py-2 text-xs font-medium rounded-xl cursor-pointer transition-colors ${
+                  housingAdminMode === 'pages'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'bg-[var(--bg-canvas)] border border-[var(--border-line)] text-[var(--ink-muted)] hover:text-[var(--ink-main)]'
+                }`}
+              >
+                All 9 Housing Pages (Wall, Dashboard, Teams, Programs, Notices, Results, Students, Gallery, Search)
+              </button>
+              <button
+                type="button"
+                onClick={() => setHousingAdminMode('manage')}
+                className={`px-4 py-2 text-xs font-medium rounded-xl cursor-pointer transition-colors ${
+                  housingAdminMode === 'manage'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'bg-[var(--bg-canvas)] border border-[var(--border-line)] text-[var(--ink-muted)] hover:text-[var(--ink-main)]'
+                }`}
+              >
+                Manage Housing Data (Teams, Students, Programs, Results, Gallery)
+              </button>
+            </div>
+
+            {housingAdminMode === 'pages' ? (
+              <HousingPage
+                entries={data.housing || []}
+                housingPortal={
+                  data.housingPortal || {
+                    teams: [],
+                    students: [],
+                    programs: [],
+                    results: [],
+                    gallery: [],
+                  }
+                }
+                locked={false}
+                isDark={isDark}
+                isAdmin={true}
+                isHousingAdmin={true}
+                onOpenHousingBoard={() => setHousingAdminMode('manage')}
+              />
+            ) : (
+              <HousingBoardPage
+                housingPortal={
+                  data.housingPortal || {
+                    teams: [],
+                    students: [],
+                    programs: [],
+                    results: [],
+                    gallery: [],
+                  }
+                }
+                session={session}
+                onUpdateHousingPortal={(next) => onUpdateSection('housingPortal', next)}
+                onOpenHousingSite={() => setHousingAdminMode('pages')}
+                onLogout={onLogout}
+                embedded
+              />
+            )}
           </div>
         )}
       </section>

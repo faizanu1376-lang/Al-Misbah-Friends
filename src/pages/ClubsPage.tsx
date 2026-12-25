@@ -9,18 +9,22 @@ interface ClubsPageProps {
   clubs: Club[];
   announcements: Announcement[];
   results: CompetitionResult[];
+  avatarByName?: Map<string, string>;
   selectedClubId: string | null;
   onSelectClub: (clubId: string | null) => void;
   onSelectPerson?: (name: string, adNo?: string) => void;
+  onOpenResult?: (resultId: string) => void;
 }
 
 export function ClubsPage({
   clubs,
   announcements,
   results,
+  avatarByName,
   selectedClubId,
   onSelectClub,
   onSelectPerson,
+  onOpenResult,
 }: ClubsPageProps) {
   const standings = useMemo(
     () => computeClubStandings(clubs, results),
@@ -196,7 +200,9 @@ export function ClubsPage({
                   key={res.id}
                   result={res}
                   clubName={selectedClub.name}
-                  onSelectWinner={onSelectPerson}
+                  avatarByName={avatarByName}
+                  onOpenResult={onOpenResult ? () => onOpenResult(res.id) : undefined}
+                  onSelectWinner={onOpenResult ? undefined : onSelectPerson}
                 />
               ))}
             </div>
@@ -222,7 +228,7 @@ export function ClubsPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {standings.map((s, index) => {
           const { club } = s;
           return (

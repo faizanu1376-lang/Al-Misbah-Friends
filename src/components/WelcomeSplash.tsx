@@ -3,6 +3,7 @@ import { BrandLogo } from './BrandLogo';
 interface WelcomeSplashProps {
   onEnter: () => void;
   styleLabel: string;
+  logoUrl?: string;
 }
 
 const MOTES = Array.from({ length: 28 }, (_, i) => ({
@@ -15,7 +16,7 @@ const MOTES = Array.from({ length: 28 }, (_, i) => ({
   color: i % 3 === 0 ? '#F3D58D' : i % 2 === 0 ? '#E0A947' : '#F8F4E6',
 }));
 
-export function WelcomeSplash({ onEnter, styleLabel }: WelcomeSplashProps) {
+export function WelcomeSplash({ onEnter, styleLabel, logoUrl }: WelcomeSplashProps) {
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden px-6 text-center"
@@ -57,7 +58,7 @@ export function WelcomeSplash({ onEnter, styleLabel }: WelcomeSplashProps) {
 
       <div className="relative z-10 max-w-3xl mx-auto flex flex-col items-center">
         <div className="mb-7 p-4 rounded-3xl bg-white/[0.06] border border-[#E0A947]/35 backdrop-blur-sm sparkle-twinkle">
-          <BrandLogo size={76} inverted />
+          <BrandLogo size={76} inverted src={logoUrl} />
         </div>
 
         <p className="font-mono text-[11px] sm:text-xs tracking-[0.26em] uppercase text-[#EBD29A] mb-4">

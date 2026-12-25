@@ -27,12 +27,15 @@ import type {
 } from '../types';
 import type { RoleSession } from './RoleLoginPage';
 
+export type ClubBoardTab = 'programs' | 'excel' | 'credentials';
+
 interface ClubBoardPageProps {
   data: ClassDataState;
   session: RoleSession;
   onUpdateResults: (results: CompetitionResult[]) => void;
   onUpdateUsername: (username: string) => void;
   onLogout: () => void;
+  activeSection?: ClubBoardTab;
 }
 
 interface ParsedExcelProgram {
@@ -51,6 +54,7 @@ export function ClubBoardPage({
   onUpdateResults,
   onUpdateUsername,
   onLogout,
+  activeSection,
 }: ClubBoardPageProps) {
   const club = data.clubs.find((c) => c.id === session.clubId);
   const activePeriod = data.periods.find((p) => p.kind === 'active') || data.periods[0];
@@ -476,7 +480,7 @@ export function ClubBoardPage({
       )}
 
       {/* Self-service Club Credentials Editor */}
-      {showCreds && (
+      {(showCreds || activeSection === 'credentials') && (
         <form
           onSubmit={handleUpdateCreds}
           className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-line)] p-6 space-y-4"
@@ -531,6 +535,7 @@ export function ClubBoardPage({
       )}
 
       {/* Add Program & Publish Results Form */}
+      {(!activeSection || activeSection === 'programs') && (
       <form
         onSubmit={handleSaveProgram}
         className="rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-line)] p-6 sm:p-8 space-y-6"
@@ -782,8 +787,10 @@ export function ClubBoardPage({
           </button>
         </div>
       </form>
+      )}
 
       {/* Excel Bulk Importer */}
+      {(!activeSection || activeSection === 'excel') && (
       <section className="rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-line)] p-6 sm:p-8 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -870,8 +877,10 @@ export function ClubBoardPage({
           </div>
         )}
       </section>
+      )}
 
       {/* Scrollable Club Programs List (3 visible nicely, scroll for rest) */}
+      {(!activeSection || activeSection === 'programs') && (
       <section className="rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-line)] p-6 sm:p-8 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-2xl font-semibold text-[var(--ink-main)]">
@@ -950,6 +959,7 @@ export function ClubBoardPage({
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }

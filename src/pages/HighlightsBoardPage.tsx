@@ -121,7 +121,7 @@ export function HighlightsBoardPage({
             Highlighted Programs
           </h1>
           <p className="text-xs text-[var(--ink-muted)] mt-1">
-            Add inter-school and campus honors contributing directly to student merit & Excel CV exports.
+            Add inter-school and campus honors — they automatically appear in All Programs, and upcoming dates also show in Announcements.
           </p>
         </div>
         <button

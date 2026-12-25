@@ -1,5 +1,5 @@
-import { X } from 'lucide-react';
 import { useState } from 'react';
+import { DetailView } from '../components/DetailView';
 import { MediaFrame } from '../components/MediaFrame';
 import type { Achievement } from '../types';
 
@@ -9,6 +9,36 @@ interface AchievementsPageProps {
 
 export function AchievementsPage({ achievements }: AchievementsPageProps) {
   const [selected, setSelected] = useState<Achievement | null>(null);
+
+  if (selected) {
+    const others = achievements.filter((a) => a.id !== selected.id);
+    return (
+      <DetailView
+        backLabel="Back to Achievements"
+        onBack={() => setSelected(null)}
+        badge={selected.awardType || 'Honor'}
+        title={selected.title}
+        subtitle={`AL-Misbah Friends · ${selected.date}`}
+        imageUrl={selected.imageUrl}
+        description={selected.description}
+        meta={[
+          { label: 'Award Type', value: selected.awardType || 'Honor' },
+          { label: 'Date', value: selected.date },
+        ]}
+        moreHeading="Other Achievements & Honors"
+        moreItems={others.map((ach) => ({
+          id: ach.id,
+          title: ach.title,
+          subtitle: ach.description,
+          badge: ach.awardType || 'Honor',
+          imageUrl: ach.imageUrl,
+          meta: ach.date,
+          onSelect: () => setSelected(ach),
+        }))}
+        emptyMoreText="No other achievements added yet."
+      />
+    );
+  }
 
   return (
     <div className="space-y-8 pb-12">
@@ -32,17 +62,21 @@ export function AchievementsPage({ achievements }: AchievementsPageProps) {
           No achievements added yet. Use the Admin Panel to add trophies and photos.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {achievements.map((ach) => (
             <article
               key={ach.id}
-              onClick={() => setSelected(ach)}
+              onClick={() => {
+                setSelected(ach);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   setSelected(ach);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }
               }}
               className="group flex flex-col bg-white dark:bg-[#121A18] border border-[#E5E2DA] dark:border-[#22302C] hover:border-[#B47B1D]/60 dark:hover:border-[#E0A947]/50 rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
@@ -65,7 +99,7 @@ export function AchievementsPage({ achievements }: AchievementsPageProps) {
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums">{ach.date}</span>
                   </div>
-                  <h2 className="font-display text-xl font-semibold text-[#141A18] dark:text-[#F2F4F2] leading-snug mb-2.5">
+                  <h2 className="font-display text-xl font-semibold text-[#141A18] dark:text-[#F2F4F2] leading-snug mb-2.5 group-hover:text-[var(--accent-bright)] transition-colors">
                     {ach.title}
                   </h2>
                   <p className="text-sm text-[#4F5B56] dark:text-[#A3B0AA] leading-relaxed line-clamp-3">
@@ -77,44 +111,7 @@ export function AchievementsPage({ achievements }: AchievementsPageProps) {
           ))}
         </div>
       )}
-
-      {/* Achievement Photo Lightbox */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl bg-white dark:bg-[#121A18] border border-[#E5E2DA] dark:border-[#24342F] rounded-2xl overflow-hidden relative"
-          >
-            <button
-              onClick={() => setSelected(null)}
-              aria-label="Close achievement"
-              className="absolute top-3 right-3 z-10 p-2 rounded-full bg-black/60 text-white hover:bg-black/80 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <MediaFrame
-              src={selected.imageUrl}
-              alt={selected.title}
-              className="w-full aspect-[16/10]"
-              fallbackTitle={selected.title}
-            />
-            <div className="p-6 sm:p-8">
-              <div className="text-xs text-[#B47B1D] dark:text-[#E0A947] font-medium mb-1.5">
-                {selected.awardType} · <span className="font-mono tabular-nums">{selected.date}</span>
-              </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#141A18] dark:text-[#F2F4F2] mb-3">
-                {selected.title}
-              </h2>
-              <p className="text-sm sm:text-base leading-relaxed text-[#4A5651] dark:text-[#A3B0AA]">
-                {selected.description}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
+

@@ -214,12 +214,15 @@
     scroll-behavior: smooth;
     background-color: var(--bg-canvas);
     color: var(--ink-main);
+    overflow-x: clip;
   }
 
   body {
     background-color: var(--bg-canvas);
     color: var(--ink-main);
     transition: background-color 0.25s ease, color 0.25s ease;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1, h2, h3, .font-display {
@@ -229,6 +232,10 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
 /* Sprinkling welcome animation */
@@ -261,6 +268,72 @@
 
 .sparkle-twinkle {
   animation: gentlePulse 2.4s ease-in-out infinite;
+}
+
+/* Smooth site-wide motion & ambient floating objects */
+@keyframes pageReveal {
+  0% { opacity: 0; transform: translate3d(0, 14px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.animate-page-reveal {
+  animation: pageReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes floatOrbSlow {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(18px, -22px, 0) scale(1.06); }
+  66% { transform: translate3d(-16px, 14px, 0) scale(0.96); }
+}
+
+.animate-float-orb {
+  animation: floatOrbSlow 9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-float-orb-reverse {
+  animation: floatOrbSlow 12s ease-in-out infinite reverse;
+  will-change: transform;
+}
+
+@keyframes floatBob {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -8px, 0); }
+}
+
+.animate-float-bob {
+  animation: floatBob 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes podiumShimmer {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  100% { transform: translateX(240%) skewX(-20deg); }
+}
+
+.podium-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.podium-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.34) 50%, transparent 100%);
+  transform: translateX(-140%) skewX(-20deg);
+  animation: podiumShimmer 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes slowDriftX {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(10px, 0, 0); }
+}
+
+.animate-drift-x {
+  animation: slowDriftX 5.5s ease-in-out infinite;
 }
 
 /* Printable A4 Report Sheet Styling */

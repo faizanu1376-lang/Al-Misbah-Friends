@@ -4,8 +4,10 @@ import type {
   CompetitionResult,
   CredentialSummary,
   HighlightEntry,
+  HousingPortalData,
   OutreachEntry,
   PortalLoginRole,
+  SiteConfig,
 } from '../types';
 
 export function isSafeMediaUrl(url: string | undefined): boolean {
@@ -45,6 +47,22 @@ export async function saveClassSection<K extends keyof ClassDataState>(
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error || 'Failed to save changes.');
   }
+}
+
+export async function saveSiteConfig(config: SiteConfig, adminToken: string): Promise<SiteConfig> {
+  const res = await fetch('/api/site-config', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    },
+    body: JSON.stringify({ config }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { siteConfig?: SiteConfig; error?: string };
+  if (!res.ok || !body.siteConfig) {
+    throw new Error(body.error || 'Failed to save home page branding.');
+  }
+  return body.siteConfig;
 }
 
 export async function saveClubResults(
@@ -96,6 +114,28 @@ export async function saveOutreach(items: OutreachEntry[], token: string): Promi
   }
 }
 
+export async function saveHousingPortal(
+  housingPortal: HousingPortalData,
+  token: string
+): Promise<HousingPortalData> {
+  const res = await fetch('/api/housing', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ housingPortal }),
+  });
+  const body = (await res.json().catch(() => ({}))) as {
+    housingPortal?: HousingPortalData;
+    error?: string;
+  };
+  if (!res.ok || !body.housingPortal) {
+    throw new Error(body.error || 'Could not save housing portal changes.');
+  }
+  return body.housingPortal;
+}
+
 export async function uploadGalleryMedia(
   file: File,
   token: string
@@ -129,7 +169,8 @@ export async function uploadGalleryMedia(
 export async function loginRoleAccount(
   role: PortalLoginRole,
   username: string,
-  password: string
+  password: string,
+  clubId?: string
 ): Promise<{
   token: string;
   role: PortalLoginRole;
@@ -141,7 +182,7 @@ export async function loginRoleAccount(
   const res = await fetch('/api/role/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ role, username, password }),
+    body: JSON.stringify({ role, username, password, ...(clubId ? { clubId } : {}) }),
   });
   const body = (await res.json().catch(() => ({}))) as {
     token?: string;
